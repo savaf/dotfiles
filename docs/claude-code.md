@@ -638,7 +638,7 @@ Campos reales del objeto `type: "result"` (comprobado con una corrida real): `su
 Los valores son de **esa** invocación. Con `--resume` el `session_id` se mantiene, pero el objeto
 describe solo la ronda nueva (comprobado: `num_turns` y `output_tokens` de la segunda llamada no
 suman la primera), así que no hace falta restar una base. En un panel de herdr no hay JSON: ahí `horde` saca tokens y costo
-del registro `cost-state` del transcript (`.claude/skills/horde/scripts/usage.mjs` en `home`), un registro interno no
+del registro `cost-state` del transcript (`~/Projects/home/.claude/skills/horde/scripts/usage.mjs`), un registro interno no
 documentado que solo es válido mientras el proceso de `claude` siga vivo; tras un `--resume`
 interactivo el costo se reinicia y los tokens no.
 
