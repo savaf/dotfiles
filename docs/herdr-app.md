@@ -98,7 +98,7 @@ own storage, not on the agents.
 
 **Rows:** space, title, branch with a `worktree` tag when the folder is under `~/.herdr/worktrees`, cost, tokens,
 `ctx %`, and time in the current state. Blocked rows say why (`Approval`, `Input`, `Failed`, else `Needs you`; the
-field is read defensively and was not tested with a real blocked agent). Hover shows snooze, settle and pin.
+field is read defensively and was not tested with a real blocked agent). Hover shows close (x), snooze, settle and pin. Close asks on the row first (`Close?`, or `Kill working?` / `Kill blocked?`; it lapses after 4 s) and then runs the app's `pane.close`: it ends the terminal and nothing else (worktrees and branches stay). Agents without a pane (sub-agents) have no close.
 
 **Header:** totals, one usage line per account (Pro: 5h and 7d limits; contracted Enterprise: no counters, so the
 spend and live sessions), account chips (All, URBN, Personal) and a search over name, title, branch and program.
@@ -118,6 +118,7 @@ terminal puts the keyboard on the board.
 | `p` | Pin or unpin |
 | `s` | Settle (put away until it works or needs you), or bring back |
 | `z` / `shift+z` | Snooze 1h / 4h; again to wake |
+| `x` | Close the agent's terminal (`pane.close`): the row asks, a second `x` confirms |
 | `u` | Undo the last pin, settle, snooze or reorder |
 | `/` | Search |
 | `escape` | Back to the terminal |
