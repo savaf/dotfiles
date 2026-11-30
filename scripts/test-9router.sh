@@ -56,6 +56,19 @@ grep -qx lock "${LOG}" || fail "no volvió a bloquear"
 [[ "$(stat -c %a "${ENVF}" 2>/dev/null || stat -f %Lp "${ENVF}")" == 600 ]] || fail "permisos distintos de 600"
 [[ "${OUT}" != *"${KEY}"* ]] || fail "imprimió la clave"
 
+# 9router publica los modelos de Claude con prefijo cc/; el lanzador los fija y deja sobreescribir
+# shellcheck disable=SC2016 # las variables las expande el claude falso
+printf '#!/bin/sh\necho "$ANTHROPIC_DEFAULT_OPUS_MODEL $ANTHROPIC_DEFAULT_SONNET_MODEL $ANTHROPIC_DEFAULT_HAIKU_MODEL $ANTHROPIC_DEFAULT_FABLE_MODEL"\n' >"${TMP}/bin/claude-models"
+chmod +x "${TMP}/bin/claude-models"
+cp "${TMP}/bin/claude" "${TMP}/bin/claude.keep"
+cp "${TMP}/bin/claude-models" "${TMP}/bin/claude"
+got="$(launch)"
+[[ "${got}" == "cc/claude-opus-5-5 cc/claude-sonnet-5-5 cc/claude-haiku-5-5 cc/claude-fable-5-2" ]] || fail "modelos: ${got}"
+got="$(ANTHROPIC_DEFAULT_SONNET_MODEL=otro launch)"
+[[ "${got}" == *" otro "* ]] || fail "no respeta el override: ${got}"
+mv "${TMP}/bin/claude.keep" "${TMP}/bin/claude"
+command rm -f "${TMP}/bin/claude-models"
+
 # el lanzador exporta el env y pasa los argumentos
 got="$(launch --resume x)"
 [[ "${got}" == "https://9router.savaf.cloud|${KEY}|--resume x" ]] || fail "lanzador: ${got}"

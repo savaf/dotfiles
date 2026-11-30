@@ -39,6 +39,8 @@ omarchy agent account rename claude main Personal  # display name of the primary
 `claude-9r` (`claude/.local/bin/claude-9r`, stowed into `~/.local/bin`) exports
 `~/.config/9router.env` and runs `claude` against <https://9router.savaf.cloud>. In zsh, `claude`
 is an alias for it when the env file exists; `command claude` skips the alias.
+9router publishes Claude models with a `cc/` prefix, so the launcher sets
+`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL` to `cc/claude-*` unless already set.
 
 The env file holds the key and is not in the repo. `scripts/bootstrap.sh` creates it as its last
 step (`ensure_9router_env`, `scripts/modules/ninerouter.sh`) with mode 600:
