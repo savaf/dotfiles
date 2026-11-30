@@ -1,5 +1,6 @@
 {
   "attribution": { "commit": "" },
+  "env": { "AI_GUARD_PROTECT_BRANCHES": "main,master" },
   "permissions": {
     "allow": [
       "Bash(git status:*)",
