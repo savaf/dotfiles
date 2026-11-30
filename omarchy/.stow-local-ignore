@@ -1,0 +1,3 @@
+# Los {brave,chromium}-flags*.conf los enlaza .local/bin/browser-flags-select (según la GPU),
+# no stow: sus enlaces absolutos le parecían ajenos y abortaban el stow de todos los paquetes.
+.*-flags.*\.conf

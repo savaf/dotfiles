@@ -387,8 +387,9 @@ crea con `filter-chain` + RNNoise la fuente virtual **"Noise Canceling source"**
   Por eso hay dos variantes versionadas en el paquete Stow `omarchy`
   (`<nav>-flags.conf` base y `<nav>-flags.nvidia.conf`, que es la base + ese flag; lo vigila
   `scripts/test-browser-flags.sh`) y `browser-flags-select` (lo llama `bootstrap.sh`) enlaza
-  la que toca según `has_nvidia_gpu` (solo `lspci`; el hostname no cuenta). Si vuelves a
-  correr `stow omarchy` a mano y se queja de esos enlaces, bórralos y re-ejecuta el script.
+  la que toca según `has_nvidia_gpu` (solo `lspci`; el hostname no cuenta). Stow ignora
+  esos ficheros (`omarchy/.stow-local-ignore`): sus enlaces absolutos le parecían ajenos y
+  abortaban el stow de todos los paquetes.
   `ensure_nvidia_userspace` (`install-packages.sh`) instala `nvidia-utils` solo en esas
   máquinas y lo quita donde no hay NVIDIA (llega como dependencia de `hyprland`/`steam` y su
   vendor EGL compite con mesa); ver "Sin GPU NVIDIA" más abajo. Los ficheros están versionados, así que

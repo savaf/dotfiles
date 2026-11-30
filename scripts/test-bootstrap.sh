@@ -42,6 +42,7 @@ MISE_TOOLS=(
   fastfetch:fastfetch:fastfetch
   tree-sitter:tree-sitter:tree-sitter
   yt-dlp:yt-dlp:yt-dlp
+  bw:bitwarden:bitwarden-cli
   eza:eza:eza
   btop:btop:btop
 )

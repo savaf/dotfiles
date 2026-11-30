@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ensure_9router_env y el lanzador claude-9r con bw y claude falsos: no toca la bóveda ni $HOME.
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fail() { echo "FAIL: $*"; exit 1; }
+
+TMP="$(mktemp -d)"
+ENVF="${TMP}/home/.config/9router.env"
+LOG="${TMP}/bw.log"
+cleanup() {
+  command rm -f "${ENVF}" "${LOG}" "${TMP}/bin/bw" "${TMP}/bin/claude"
+  rmdir "${TMP}/home/.config" "${TMP}/home" "${TMP}/bin" "${TMP}" 2>/dev/null || true
+}
+trap cleanup EXIT
+mkdir -p "${TMP}/bin" "${TMP}/home"
+
+# bw falso: BW_STATE fija el estado; BW_KEY vacío simula que no existe el elemento.
+cat >"${TMP}/bin/bw" <<'STUB'
+#!/bin/sh
+echo "$*" >>"${BW_LOG}"
+case "$1" in
+  status) printf '{"status":"%s"}\n' "${BW_STATE}" ;;
+  login|unlock) echo sesion ;;
+  get) [ "${BW_SESSION}" = sesion ] && [ -n "${BW_KEY}" ] && printf '%s' "${BW_KEY}" ;;
+esac
+STUB
+# shellcheck disable=SC2016 # las variables las expande el claude falso
+printf '#!/bin/sh\necho "$ANTHROPIC_BASE_URL|$ANTHROPIC_AUTH_TOKEN|$*"\n' >"${TMP}/bin/claude"
+chmod +x "${TMP}/bin/bw" "${TMP}/bin/claude"
+
+# shellcheck source=lib/common.sh
+source "${ROOT_DIR}/scripts/lib/common.sh"
+# shellcheck source=modules/ninerouter.sh
+source "${ROOT_DIR}/scripts/modules/ninerouter.sh"
+
+run() { # $1 estado, $2 clave, $3 hay terminal (0|1)
+  : >"${LOG}"
+  OUT="$(BW_STATE="$1" BW_KEY="$2" NINEROUTER_TTY="$3" BW_LOG="${LOG}" BW_SESSION="${SESSION:-}" \
+    HOME="${TMP}/home" PATH="${TMP}/bin:/usr/bin:/bin" ensure_9router_env)" || fail "abortó ($1): ${OUT}"
+}
+launch() { HOME="${TMP}/home" PATH="${TMP}/bin:/usr/bin:/bin" "${ROOT_DIR}/claude/.local/bin/claude-9r" "$@"; }
+# shellcheck disable=SC2016 # espacio y $ literales: prueban el escapado del env
+KEY='sk-a b$c'
+
+run locked "${KEY}" 0
+[[ ! -e "${ENVF}" && ! -s "${LOG}" ]] || fail "sin terminal no debe usar bw"
+
+run locked "" 1
+[[ ! -e "${ENVF}" ]] || fail "creó el env sin clave"
+grep -qx lock "${LOG}" || fail "no volvió a bloquear tras fallar"
+
+run locked "${KEY}" 1
+grep -qx 'unlock --raw' "${LOG}" || fail "no desbloqueó"
+grep -qx lock "${LOG}" || fail "no volvió a bloquear"
+[[ "$(stat -c %a "${ENVF}" 2>/dev/null || stat -f %Lp "${ENVF}")" == 600 ]] || fail "permisos distintos de 600"
+[[ "${OUT}" != *"${KEY}"* ]] || fail "imprimió la clave"
+
+# el lanzador exporta el env y pasa los argumentos
+got="$(launch --resume x)"
+[[ "${got}" == "https://9router.savaf.cloud|${KEY}|--resume x" ]] || fail "lanzador: ${got}"
+
+run locked "otra" 1
+[[ ! -s "${LOG}" ]] || fail "pisó un env existente"
+
+command rm -f "${ENVF}"
+run unauthenticated "${KEY}" 1
+grep -qx 'login --raw' "${LOG}" || fail "no hizo login"
+
+command rm -f "${ENVF}"
+SESSION=sesion run unlocked "${KEY}" 1
+[[ -e "${ENVF}" ]] || fail "no usó la sesión abierta"
+grep -qx lock "${LOG}" && fail "bloqueó una sesión que no abrió"
+
+command rm -f "${ENVF}"
+rc=0
+err="$(launch 2>&1)" || rc=$?
+[[ ${rc} -ne 0 && "${err}" == *9router.env* ]] || fail "lanzador sin env: rc=${rc} ${err}"
+
+echo "OK: test-9router"

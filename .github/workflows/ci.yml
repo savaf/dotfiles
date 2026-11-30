@@ -22,5 +22,7 @@ jobs:
         run: command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
       - name: Install lua
         run: command -v luac || command -v luac5.4 || { sudo apt-get update && sudo apt-get install -y lua5.4; }
+      - name: Install stow
+        run: command -v stow || { sudo apt-get update && sudo apt-get install -y stow; }
       - name: Run checks
         run: bash scripts/ci.sh

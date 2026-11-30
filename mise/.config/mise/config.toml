@@ -18,6 +18,8 @@ tealdeer = "1.9.1"
 fastfetch = "2.71.0"
 tree-sitter = "0.27.2"
 yt-dlp = "2026.10.26"
+# `bw`: el bootstrap lee con él la clave de 9router.
+bitwarden = "2026.11.1"
 # Sin binario de mise en macOS (eza compilaría con cargo, btop es solo Linux): ahí siguen en brew.
 eza = { version = "0.23.5", os = ["linux", "windows"] }
 btop = { version = "1.4.8", os = ["linux"] }
