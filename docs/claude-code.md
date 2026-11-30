@@ -309,8 +309,6 @@ Skills (`claude/.claude/skills/`, all inline):
 | `doc-write` | medium |
 | `ai-project-init` | medium |
 | `session-retro` | high |
-| `horde` | medium |
-| `idea-to-prs` | high |
 
 Rules:
 - An inline skill's `effort:` replaces the session's for that turn only.
@@ -348,8 +346,8 @@ coexist. Unprefixed on purpose: a project skill of the same name shadows the glo
 | `doc-write` | House style for persistent markdown: rules first, one idea per line, no filler. Bundles `scripts/check-skill.py`, which validates a `SKILL.md` against the best-practices limits |
 | `git-commit` | Commit using the convention inferred from `git log`, not an imposed one |
 | `create-pr` | Open a PR with title, template, labels and base inferred from recent merged PRs; draft approved before creating. Its `pr-template.md` is only a fallback: the repo's template wins |
-| `horde` | Implement open tickets with builder agents: one worktree per ticket via herdr, frozen checks approved before the build, background `herdr agent wait` per builder, parallel reviewer gate (0 blocker/issue, max 3 rounds), fresh builder on a repeated failure, every round in `.scratch/horde/results.tsv`. Closes a ticket's builder panes once it passed review and merged (failed tickets stay open). Never pushes. Herdr launch details live in `references/batch.md` |
-| `idea-to-prs` | Run a loose idea through wayfinder research, decisions, plan, `to-tickets`, `horde` builds and reviewed stacked PRs across repos. User-invoked orchestrator; each stage ends on a gate. Lessons from real runs live in `references/lessons.md`, reviewer prompts in `references/review-prompts.md` |
+
+`horde` and `idea-to-prs` are not user skills: they live in `home` (`.claude/skills/`) and load only in sessions opened there.
 
 ### Workflow and agents
 
@@ -640,7 +638,7 @@ Campos reales del objeto `type: "result"` (comprobado con una corrida real): `su
 Los valores son de **esa** invocación. Con `--resume` el `session_id` se mantiene, pero el objeto
 describe solo la ronda nueva (comprobado: `num_turns` y `output_tokens` de la segunda llamada no
 suman la primera), así que no hace falta restar una base. En un panel de herdr no hay JSON: ahí `horde` saca tokens y costo
-del registro `cost-state` del transcript (`skills/horde/scripts/usage.mjs`), un registro interno no
+del registro `cost-state` del transcript (`.claude/skills/horde/scripts/usage.mjs` en `home`), un registro interno no
 documentado que solo es válido mientras el proceso de `claude` siga vivo; tras un `--resume`
 interactivo el costo se reinicia y los tokens no.
 
