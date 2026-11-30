@@ -137,6 +137,10 @@ export default class Board extends View {
       cx.notify();
     };
     if (!nav.length) return;
+    // Close (x): asks first; a second x on the same row confirms, any other key disarms.
+    const armed = this.arm;
+    if (this.arm) { this.arm = null; cx.notify(); }
+    if (k === "x" && cur?.kind === "row" && cur.a.pane) { this.closeAgent(cur.a, armed === cur.a.address, cx); return; }
     if (k === "down" || k === "j") go(i < 0 ? 0 : (i + 1) % nav.length);
     else if (k === "up" || k === "k") go(i < 0 ? nav.length - 1 : (i + nav.length - 1) % nav.length);
     else if (k === "home") go(0);
@@ -187,6 +191,20 @@ export default class Board extends View {
       else run("pane.go", { direction: "right" });
       left();
     }
+  }
+
+  // Closing runs the app's own pane.close, which ends the terminal and asks as the app does.
+  // Always asked first: the row arms (4 s), and the second x / click goes through.
+  closeAgent(a, confirmed, cx) {
+    if (!confirmed) {
+      this.arm = a.address;
+      cx.notify();
+      cx.timer.after(4000, (cx) => { if (this.arm === a.address) { this.arm = null; cx.notify(); } });
+      return;
+    }
+    this.arm = null;
+    run("pane.close", { pane: a.pane });
+    cx.notify();
   }
 
   save() {
@@ -337,7 +355,14 @@ export default class Board extends View {
             .child(div().flex_1().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground).child(a.space_name || a.program?.name || a.address))
             .when(a.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
             .when(Boolean(foldChip), (el) => el.child(foldChip))
-            .when(hot, (el) => el
+            .when(this.arm === a.address, (el) => el.child(div().id(`close-ask-${a.address}`).flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26")
+              .text_size(10.5).font_semibold().text_color(t.blocked).cursor_pointer().tooltip("Ends its terminal. Esc or wait to cancel")
+              .on_click((_e, cx) => { cx.stop_propagation(); this.closeAgent(a, true, cx); }).child((a.status === "working" || a.status === "blocked" ? `Kill ${a.status}? click` : "Close? click"))))
+            .when(hot && this.arm !== a.address, (el) => el
+              .child(div().id(`close-${a.address}`).flex_none().p(3).rounded(5).text_color(t.dim).cursor_pointer()
+                .hover((s) => s.bg(t.hover).text_color(t.blocked)).tooltip("Close: end this agent's terminal")
+                .on_click((_e, cx) => { cx.stop_propagation(); this.closeAgent(a, false, cx); })
+                .child(svg("mods/workspace-chrome/x.svg").size(13)))
               .when(done, (el) => el.child(iconBtn(`snooze-${a.address}`, "clock", isSnoozed(a) ? "Wake now" : "Snooze 1h: hide it until then", () => {
                 if (this.snoozed[a.address]) delete this.snoozed[a.address];
                 else { this.snoozed[a.address] = Date.now() + 3600000; delete this.settled[a.address]; this.pins = this.pins.filter((x) => x !== a.address); }
@@ -349,8 +374,8 @@ export default class Board extends View {
                 this.pins = isPinned ? this.pins.filter((x) => x !== a.address) : [...this.pins, a.address];
                 if (!isPinned) { delete this.settled[a.address]; delete this.snoozed[a.address]; }
               })))
-            .when(!hot && a.status === "blocked", (el) => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child(needKind(a))))
-            .when(!hot && a.status !== "blocked" && Boolean(since), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(isSnoozed(a) ? `wakes ${duration(this.snoozed[a.address] - now)}` : duration(now - since)))))
+            .when(!hot && this.arm !== a.address && a.status === "blocked", (el) => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child(needKind(a))))
+            .when(!hot && this.arm !== a.address && a.status !== "blocked" && Boolean(since), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(isSnoozed(a) ? `wakes ${duration(this.snoozed[a.address] - now)}` : duration(now - since)))))
           .when(Boolean(detail), (el) => el.child(div().truncate().text_size(11.5).text_color(t.muted).child(detail)))
           .when(Boolean(branch), (el) => el.child(h_flex().gap(5).items_center().text_size(11).text_color(t.dim)
             .child(svg("mods/workspace-chrome/git-branch.svg").size(11).flex_none())

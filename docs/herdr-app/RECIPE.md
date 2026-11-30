@@ -72,7 +72,7 @@ hard-coded, so it follows light and dark.
   notification ("Snooze over").
 - **Clicks:** a row focuses its agent (`pane.focus`), so its space, tab and terminals show; a section header folds;
   a children row focuses an agent or peeks a program (`terminal.peek`); an account chip filters; the clock, check
-  and pin buttons that appear on hover snooze (1h), settle and pin. **Drag** a pinned row onto another to
+  and pin buttons that appear on hover close (x, asks on the row first; runs `pane.close`), snooze (1h), settle and pin. **Drag** a pinned row onto another to
   reorder; a 2px accent line marks the landing place. Pins, settled, snoozed, folds, the account filter and the
   last settle/pin/snooze (for undo) persist in the mod's `localStorage`.
 - **Search** filters rows by space name, pane name, title, branch and program (case-insensitive). The account
