@@ -25,6 +25,7 @@ case "$1" in
   get) [ "${BW_SESSION}" = sesion ] && [ -n "${BW_KEY}" ] && printf '%s' "${BW_KEY}" ;;
 esac
 STUB
+# shellcheck disable=SC2016 # las variables las expande el claude falso
 printf '#!/bin/sh\necho "$ANTHROPIC_BASE_URL|$ANTHROPIC_AUTH_TOKEN|$*"\n' >"${TMP}/bin/claude"
 chmod +x "${TMP}/bin/bw" "${TMP}/bin/claude"
 
@@ -39,6 +40,7 @@ run() { # $1 estado, $2 clave, $3 hay terminal (0|1)
     HOME="${TMP}/home" PATH="${TMP}/bin:/usr/bin:/bin" ensure_9router_env)" || fail "abortó ($1): ${OUT}"
 }
 launch() { HOME="${TMP}/home" PATH="${TMP}/bin:/usr/bin:/bin" "${ROOT_DIR}/claude/.local/bin/claude-9r" "$@"; }
+# shellcheck disable=SC2016 # espacio y $ literales: prueban el escapado del env
 KEY='sk-a b$c'
 
 run locked "${KEY}" 0
