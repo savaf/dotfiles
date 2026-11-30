@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Claude Code contra 9router: exporta ~/.config/9router.env (fuera del repo; lo crea el
+# bootstrap desde Bitwarden) y lanza claude. Ver docs/claude-code.md.
+env_file="${HOME}/.config/9router.env"
+if [[ ! -r "${env_file}" ]]; then
+  echo "claude-9r: falta ${env_file}; ejecuta scripts/bootstrap.sh (ver docs/claude-code.md)." >&2
+  exit 1
+fi
+set -a
+# shellcheck disable=SC1090
+. "${env_file}"
+set +a
+exec claude "$@"

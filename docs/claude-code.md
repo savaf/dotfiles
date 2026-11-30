@@ -34,6 +34,24 @@ omarchy agent account rename claude main Personal  # display name of the primary
   only, so an account added before that needs its own `ccw mcp add`.
 - `/status` shows which account a session is on.
 
+## 9router
+
+`claude-9r` (`claude/.local/bin/claude-9r`, stowed into `~/.local/bin`) exports
+`~/.config/9router.env` and runs `claude` against <https://9router.savaf.cloud>. In zsh, `claude`
+is an alias for it when the env file exists; `command claude` skips the alias.
+
+The env file holds the key and is not in the repo. `scripts/bootstrap.sh` creates it as its last
+step (`ensure_9router_env`, `scripts/modules/ninerouter.sh`) with mode 600:
+
+1. Once, in Bitwarden: a Login item named `9router` with the key as its password. Only one item
+   may match that name.
+2. Self-hosted or EU vault, once per machine, before the first login: `bw config server <url>`.
+3. Run the bootstrap in a terminal. It asks for the Bitwarden login or master password, reads the
+   key and locks the vault again. `bw` comes from mise.
+
+An existing file is never touched. To rotate the key, delete the file and run the bootstrap again.
+If Bitwarden fails or there is no terminal, the step is skipped and the rest of the setup is done.
+
 ## Versioned config
 
 Versioned pieces (stow package `claude/`, linked into `~/.claude/`):

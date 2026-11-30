@@ -143,6 +143,9 @@ main() {
   # shellcheck disable=SC2015 # el || true es intencional: boot-health nunca aborta el bootstrap
   [[ "${OS}" != "macos" ]] && bash "${SCRIPT_DIR}/boot-health.sh" || true
 
+  # Al final: pide la contraseña de Bitwarden y no debe frenar los pasos anteriores.
+  ensure_9router_env
+
   report_coolercontrol_issues
   final_shell_hint
 }

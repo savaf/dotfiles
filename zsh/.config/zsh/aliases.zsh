@@ -115,7 +115,7 @@ alias ptree="eza --tree -L 2 -I 'node_modules|.git|dist'"
 # arquitectura o debugging difícil (ver docs/claude-code.md).
 alias cco='claude --model opus'
 
-# `claude` va contra 9router (https://9router.savaf.cloud) si existe el lanzador
-# local ~/.local/bin/claude-9r (la clave vive en ~/.config/9router.env, fuera del repo).
+# `claude` va contra 9router (https://9router.savaf.cloud) si están el lanzador claude-9r
+# (paquete stow `claude`) y su clave en ~/.config/9router.env, fuera del repo.
 # `command claude` salta el alias.
-[[ -x ~/.local/bin/claude-9r ]] && alias claude='claude-9r'
+[[ -x ~/.local/bin/claude-9r && -r ~/.config/9router.env ]] && alias claude='claude-9r'
