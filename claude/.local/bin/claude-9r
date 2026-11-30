@@ -10,4 +10,10 @@ set -a
 # shellcheck disable=SC1090
 . "${env_file}"
 set +a
+# 9router publica los modelos de Claude con prefijo cc/ (sin él no responden); se puede
+# sobreescribir cada uno desde el entorno.
+export ANTHROPIC_DEFAULT_OPUS_MODEL="${ANTHROPIC_DEFAULT_OPUS_MODEL:-cc/claude-opus-5-5}"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="${ANTHROPIC_DEFAULT_SONNET_MODEL:-cc/claude-sonnet-5-5}"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-cc/claude-haiku-5-5}"
+export ANTHROPIC_DEFAULT_FABLE_MODEL="${ANTHROPIC_DEFAULT_FABLE_MODEL:-cc/claude-fable-5-2}"
 exec claude "$@"
