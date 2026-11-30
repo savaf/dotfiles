@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Comprueba ensure_herdr_app y ensure_herdr_app_keys con un curl falso: no instala nada
+# Comprueba ensure_herdr_app, _keys y _layout con un curl falso: no instala nada
 # ni toca ~/.config/herdr-app. Sin frameworks.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -75,5 +75,48 @@ ensure_herdr_app_keys >/dev/null
 printf 'no es json' >"${HERDR_APP_HOME}/keys.json"
 ensure_herdr_app_keys >/dev/null
 [[ "$(<"${HERDR_APP_HOME}/keys.json")" == "no es json" ]] || fail "tocó un keys.json inválido"
+
+# 8. layout inicial: horde una sola vez, sin pisar lo elegido
+SHARED="${HERDR_APP_HOME}/shared.json"
+MARK="${TMP}/state/dotfiles/herdr-app-layout"
+APPLOG="${TMP}/app.log"
+# El herdr-app falso: `status` solo responde con APP_OPEN=1 (ventana abierta); `do` anota.
+cat >"${TMP}/bin/herdr-app" <<'STUB'
+#!/bin/sh
+[ "$1" = status ] && { [ "${APP_OPEN}" = 1 ]; exit; }
+echo "$*" >>"${APP_LOG}"
+STUB
+chmod +x "${TMP}/bin/herdr-app"
+run_layout() { # $1 ventana abierta (0|1)
+  : >"${APPLOG}"
+  APP_OPEN="$1" APP_LOG="${APPLOG}" HOME="${TMP}/home" XDG_STATE_HOME="${TMP}/state" \
+    PATH="${TMP}/bin:/usr/bin:/bin" ensure_herdr_app_layout >/dev/null
+}
+reset_layout() { command rm -f "${MARK}"; printf '%s\n' "$1" >"${SHARED}"; }
+
+command rm -f "${SHARED}" "${MARK}"
+run_layout 0 || fail "falló sin shared.json"
+[[ ! -e "${SHARED}" && ! -e "${MARK}" ]] || fail "sin shared.json no debe crear nada"
+
+reset_layout '{"layout":"main","otra":1}'
+run_layout 0
+jq -e '.layout == "horde" and .otra == 1' "${SHARED}" >/dev/null || fail "app cerrada: no puso horde"
+printf '{"layout":"main"}\n' >"${SHARED}"
+run_layout 0
+jq -e '.layout == "main"' "${SHARED}" >/dev/null || fail "pisó un layout elegido después"
+
+reset_layout '{"layout":"main"}'
+run_layout 1
+grep -qx 'do layout.switch --name horde' "${APPLOG}" || fail "app abierta: no pidió el cambio: $(<"${APPLOG}")"
+[[ -e "${MARK}" ]] || fail "app abierta: sin marca"
+
+reset_layout '{"layout":"win98"}'
+run_layout 1
+[[ ! -s "${APPLOG}" ]] || fail "cambió un layout propio"
+jq -e '.layout == "win98"' "${SHARED}" >/dev/null || fail "tocó un layout propio"
+
+reset_layout 'no es json'
+run_layout 0
+[[ "$(<"${SHARED}")" == "no es json" && ! -e "${MARK}" ]] || fail "tocó un shared.json inválido"
 
 echo "OK: test-herdr-app"

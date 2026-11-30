@@ -48,3 +48,30 @@ ensure_herdr_app_keys() {
     log "herdr-app: no pude leer ${keys}; atajo del board omitido."
   fi
 }
+
+# La app arranca en `main`: la primera vez se selecciona `horde`. La marca evita pisar lo que se
+# elija después, y un layout propio no se toca. Si la app aún no se abrió no hay shared.json: se
+# omite y se reintenta en la siguiente corrida.
+ensure_herdr_app_layout() {
+  local shared="${HERDR_APP_HOME:-${HOME}/.config/herdr-app}/shared.json"
+  local mark="${XDG_STATE_HOME:-${HOME}/.local/state}/dotfiles/herdr-app-layout" app current tmp
+  [[ -e "${mark}" ]] && return 0
+  [[ -f "${shared}" ]] || { log "herdr-app: sin shared.json (abre la app una vez); layout horde omitido."; return 0; }
+  exists jq || { log "herdr-app: sin jq; layout horde omitido."; return 0; }
+  current="$(jq -r '.layout // "main"' "${shared}" 2>/dev/null)" \
+    || { log "herdr-app: no pude leer ${shared}; layout horde omitido."; return 0; }
+  if [[ "${current}" == "main" ]]; then
+    app="$(command -v herdr-app || echo "${HOME}/.local/bin/herdr-app")"
+    # Con la ventana abierta la app reescribe shared.json: el cambio se le pide a ella.
+    if "${app}" status >/dev/null 2>&1; then
+      "${app}" "do" layout.switch --name horde >/dev/null \
+        || { log "herdr-app: no pude cambiar a horde; se reintenta en la siguiente corrida."; return 0; }
+    else
+      tmp="$(mktemp)"
+      jq '.layout = "horde"' "${shared}" >"${tmp}" && mv "${tmp}" "${shared}"
+    fi
+    log "herdr-app: layout horde seleccionado."
+  fi
+  mkdir -p "$(dirname "${mark}")"
+  touch "${mark}"
+}

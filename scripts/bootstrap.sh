@@ -87,6 +87,7 @@ main() {
   ensure_herdr_app
   stow_packages
   ensure_herdr_app_keys
+  ensure_herdr_app_layout
   # Marca por hostname (About): enlaza about.<hostname>.txt; avisa y sigue si no hay.
   [[ "${OS}" == "omarchy" ]] && { "${ROOT_DIR}/omarchy/.local/bin/branding-select" || true; }
   # --use-gl=egl solo en equipos NVIDIA (rompe WebGL en Intel); ver browser-flags-select.

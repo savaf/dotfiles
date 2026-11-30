@@ -5,8 +5,8 @@
 # --use-gl=egl deja a Brave sin WebGL (Figma no abre).
 #
 # Se llama desde scripts/bootstrap.sh. Idempotente. NVIDIA_FORCE=1|0 fuerza la detección (pruebas);
-# FLAGS_HOME sustituye a $HOME (pruebas). Si stow (paquete omarchy) se vuelve a correr a mano y
-# se queja de conflicto en estos enlaces, bórralos y re-ejecuta este script.
+# FLAGS_HOME sustituye a $HOME (pruebas). Stow ignora estos ficheros
+# (omarchy/.stow-local-ignore), así que estos enlaces no le generan conflicto.
 set -euo pipefail
 
 self="$(readlink -f "${BASH_SOURCE[0]}")"

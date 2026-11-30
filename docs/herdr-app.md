@@ -47,7 +47,9 @@ A separate program from the TUI: its own window, its own core (`hc`, herdr-core)
 3. `stow_packages` links the `herdr-app` package into `~/.config/herdr-app` (my layouts and mods, see below).
 4. `ensure_herdr_app_keys` adds `ctrl-shift-a` under `layout:horde` in `~/.config/herdr-app/keys.json`
    (the user's file, not stowed; it needs the app to have run once, else it is skipped until the next run).
-5. Open the app once and pick the `horde` layout (`ctrl-shift-l` cycles, or Settings > Look).
+5. `ensure_herdr_app_layout` selects the `horde` layout once, if the app is still on `main` (it also needs the
+   app to have run once). It then leaves a mark in `~/.local/state/dotfiles/herdr-app-layout` and never
+   switches again. By hand: `ctrl-shift-l` cycles, or Settings > Look.
 6. Statusline numbers (cost, tokens, account limits) need `hooks/statusline.sh`, stowed with the `claude` package.
 7. Base spaces and agent instructions live in the Home Repo: `scripts/herdr-app-spaces.sh`, `AGENTS.md`.
 8. Check: `herdr-app status` (no `errors`), `herdr-app check ~/.config/herdr-app/mods/horde-board`,

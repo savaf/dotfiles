@@ -36,4 +36,11 @@ detect
 printf '#!/bin/sh\necho "VGA: NVIDIA Corporation GA102"\n' >"${TMP}/bin/lspci"
 detect
 [[ "$(readlink -f "${TMP}/.config/brave-flags.conf")" == "$(readlink -f "${CFG}/brave-flags.nvidia.conf")" ]] || fail "lspci con NVIDIA debe enlazar la variante nvidia"
+# Re-bootstrap: stow no puede chocar con los enlaces (absolutos) que deja el selector.
+if command -v stow >/dev/null 2>&1; then
+  stow -n -d "${ROOT_DIR}" --no-folding --target="${TMP}" omarchy >"${TMP}/stow.log" 2>&1 \
+    || { cat "${TMP}/stow.log"; fail "stow omarchy choca tras browser-flags-select"; }
+else
+  echo "AVISO: sin stow; se omite la comprobación de conflicto"
+fi
 echo "OK: browser-flags-select"
