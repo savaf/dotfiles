@@ -69,6 +69,17 @@ got="$(ANTHROPIC_DEFAULT_SONNET_MODEL=otro launch)"
 mv "${TMP}/bin/claude.keep" "${TMP}/bin/claude"
 command rm -f "${TMP}/bin/claude-models"
 
+# un CLAUDE_CONFIG_DIR heredado no llega a claude: las sesiones van a ~/.claude
+# shellcheck disable=SC2016 # las variables las expande el claude falso
+printf '#!/bin/sh\necho "config=${CLAUDE_CONFIG_DIR-unset}"\n' >"${TMP}/bin/claude-cfg"
+chmod +x "${TMP}/bin/claude-cfg"
+cp "${TMP}/bin/claude" "${TMP}/bin/claude.keep"
+cp "${TMP}/bin/claude-cfg" "${TMP}/bin/claude"
+got="$(CLAUDE_CONFIG_DIR=/heredado launch)"
+[[ "${got}" == "config=unset" ]] || fail "CLAUDE_CONFIG_DIR heredado: ${got}"
+mv "${TMP}/bin/claude.keep" "${TMP}/bin/claude"
+command rm -f "${TMP}/bin/claude-cfg"
+
 # el lanzador exporta el env y pasa los argumentos
 got="$(launch --resume x)"
 [[ "${got}" == "https://9router.savaf.cloud|${KEY}|--resume x" ]] || fail "lanzador: ${got}"
