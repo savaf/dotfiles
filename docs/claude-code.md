@@ -71,12 +71,13 @@ Versioned pieces (stow package `claude/`, linked into `~/.claude/`):
   > **No ejecutes `omarchy-theme-set-claude --activate`.** Ese flag escribe el `theme` con un
   > `mv` sobre `settings.json`, lo que reemplazaría el symlink de stow por un archivo real y
   > desconectaría la config del repo. La activación ya está versionada aquí.
-- `claude/.claude/CLAUDE.md` — global memory loaded in every session. Keep it tiny:
-  every line costs tokens in every conversation.
+- `claude/.claude/CLAUDE.md` — relative link to `agents/.agents/AGENTS.md` (the real file): global
+  memory loaded in every session. Keep it tiny: every line costs tokens in every conversation.
 - `claude/.claude/agents/*.md` — subagent definitions. User-level agents override the
   built-ins with the same `name`. See "Project-agnostic AI layer" below.
 - `claude/.claude/hooks/` — guardrails and session-start context, wired from `settings.json`.
-- `claude/.claude/skills/` — skills written here rather than installed from a repo.
+- `claude/.claude/skills/<skill>/<file>` — one relative link per file into
+  `agents/.agents/skills/` (see "`~/.agents`" below), so Claude Code still finds them.
 - `claude/.claude/docs/` — contracts the agents share, e.g. the review output format.
 
 ## Project-agnostic AI layer
@@ -315,7 +316,7 @@ Rules:
 - An inline skill's `effort:` replaces the session's for that turn only.
 - The `Skill` tool takes no effort parameter; only the skill's frontmatter sets it.
 - The `Agent` tool takes `effort` per spawn; it beats the agent's frontmatter for that spawn.
-- Main-thread dispatch rule lives in `claude/.claude/CLAUDE.md`.
+- Main-thread dispatch rule lives in `agents/.agents/AGENTS.md` (linked as `claude/.claude/CLAUDE.md`).
 - `Explore` and `summarizer` run on haiku. Haiku 5.5 honors `effort`; older Haiku models ignore it
   without an error, so `low` is documentation only there.
 
@@ -694,3 +695,18 @@ validate` lo lista), nunca se instalan desde el repo upstream, para que una actu
 cambie lo que corre.
 
 Descartados: `blast-radius` (ya cubierto por `git-guardrails.mjs`, `guard-protected-branch.mjs` y el bloqueo de `rm -rf`), `token-weather` (el contexto ya está en `statusline.sh`) y `am-context-bar` (casi todo cabe en `statusline.sh`; solo aportaba el desglose por categoría y el contador de compactaciones, y `/context` los cubre).
+
+## `~/.agents`: the neutral source
+
+The `agents` Stow package holds what is mine and not tied to Claude Code, so other agents
+(opencode, codex) can read it without a copy:
+
+- `agents/.agents/AGENTS.md` — the global instructions. `~/.claude/CLAUDE.md` is a link to it.
+- `agents/.agents/skills/<skill>/` — the six own skills (`ai-project-init`, `create-pr`,
+  `doc-write`, `git-commit`, `session-retro`, `skill-from-chat`). The `claude` package keeps one
+  relative link per file, so `~/.claude/skills/<skill>/SKILL.md` still resolves.
+
+`~/.agents/skills/` already holds links from other installers (Omarchy, Superwhisper). Stow runs
+with `--no-folding` and links only the six own folders, one by one; it never owns `skills/`.
+`AGENTS.md` is always the real file and `CLAUDE.md` the link. `scripts/test-agents-package.sh`
+checks the chain in a temporary home.

@@ -85,7 +85,7 @@ Propose a destination and let the user choose. State each one's scope:
 |---|---|
 | `home/.claude/skills/` (private, default) | Loads only in sessions opened in `home` |
 | The origin repo's `.claude/skills/` | Loads only in sessions opened in that repo |
-| dotfiles `claude/.claude/skills/` (public) | Loads in every project. Only for a generic flow that does not come from a work or client conversation |
+| dotfiles `agents/.agents/skills/` (public) | Loads in every project. Only for a generic flow that does not come from a work or client conversation |
 
 Use AskUserQuestion with one option per destination plus "revise" when available. Revise on
 feedback and ask again until settled.
