@@ -34,7 +34,8 @@ dotfiles/
 ├── lazygit/        # .config/lazygit/config.yml (terminal UI for git)
 ├── mise/           # .config/mise/config.toml (global CLI tools, see "Package lists")
 ├── shell/          # .profile
-├── claude/         # .claude/ (Claude Code settings, agents, global CLAUDE.md; shared across accounts)
+├── agents/         # .agents/ (neutral source: global AGENTS.md and own skills; see docs/claude-code.md)
+├── claude/         # .claude/ (Claude Code settings, agents; CLAUDE.md and own skills link into agents/; shared across accounts)
 ├── clef/           # systemd --user units + clef-server for the local decision engine (Linux; docs/decision-engine.md)
 ├── vscode/         # settings.json (symlinked per-OS by a script)
 ├── wsl/            # .wslconfig (copied to the Windows profile on WSL)
