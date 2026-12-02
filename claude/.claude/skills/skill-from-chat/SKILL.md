@@ -65,7 +65,7 @@ temporary copy, if that script exists, or when each rule above holds by inspecti
 Scan the draft for secrets, tokens, internal URLs, personal data, client names, and employer
 content. Remove or generalize each hit.
 
-Never put in dotfiles (public) anything that comes from a URBN or cnc conversation. Such a flow
+Never put in dotfiles (public) anything that comes from a work or client conversation. Such a flow
 goes to `home` or to its own repo.
 
 Done when the scan is clean and you can say so in one line.
@@ -85,7 +85,7 @@ Propose a destination and let the user choose. State each one's scope:
 |---|---|
 | `home/.claude/skills/` (private, default) | Loads only in sessions opened in `home` |
 | The origin repo's `.claude/skills/` | Loads only in sessions opened in that repo |
-| dotfiles `claude/.claude/skills/` (public) | Loads in every project. Only for a generic flow that does not come from URBN or cnc |
+| dotfiles `claude/.claude/skills/` (public) | Loads in every project. Only for a generic flow that does not come from a work or client conversation |
 
 Use AskUserQuestion with one option per destination plus "revise" when available. Revise on
 feedback and ask again until settled.
