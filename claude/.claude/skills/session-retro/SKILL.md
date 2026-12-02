@@ -32,7 +32,7 @@ Ignore routine scoping, decisions, and approvals. Only real friction counts.
 | A skill's steps were wrong, missing, or out of order | that `SKILL.md` |
 | A cross-project habit of mine was wrong | `~/.claude/CLAUDE.md` |
 | A durable fact about me or this project | a memory file |
-| A recurring workflow has no skill | flag it; do not build one inline |
+| A recurring workflow has no skill | recommend `/skill-from-chat`; do not build one inline |
 | The cause is in the tool itself, or outside any config | drop it, say so |
 
 Prefer the narrowest target that prevents recurrence. A repo-specific fact does not belong in

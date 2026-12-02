@@ -309,6 +309,7 @@ Skills (`claude/.claude/skills/`, all inline):
 | `doc-write` | medium |
 | `ai-project-init` | medium |
 | `session-retro` | high |
+| `skill-from-chat` | high |
 
 Rules:
 - An inline skill's `effort:` replaces the session's for that turn only.
@@ -343,6 +344,7 @@ coexist. Unprefixed on purpose: a project skill of the same name shadows the glo
 |---|---|
 | `ai-project-init` | Scaffold `AGENTS.md` + `.claude/settings.json` in a repo that has none, or refresh one that drifted |
 | `session-retro` | Turn friction in a chat into a fix in the narrowest config that would have prevented it |
+| `skill-from-chat` | Turn a flow that worked in this chat into a new `SKILL.md`; invoked by hand, drafted and approved before anything is written |
 | `doc-write` | House style for persistent markdown: rules first, one idea per line, no filler. Bundles `scripts/check-skill.py`, which validates a `SKILL.md` against the best-practices limits |
 | `git-commit` | Commit using the convention inferred from `git log`, not an imposed one |
 | `create-pr` | Open a PR with title, template, labels and base inferred from recent merged PRs; draft approved before creating. Its `pr-template.md` is only a fallback: the repo's template wins |
