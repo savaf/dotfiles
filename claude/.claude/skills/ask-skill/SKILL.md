@@ -1,0 +1,1 @@
+../../../../agents/.agents/skills/ask-skill/SKILL.md
