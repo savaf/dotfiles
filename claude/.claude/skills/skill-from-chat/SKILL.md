@@ -1,6 +1,6 @@
 ---
 name: skill-from-chat
-description: "Use only when the user invokes /skill-from-chat <purpose>: turns a flow that just worked in this chat into a reusable SKILL.md."
+description: "Use only when the user invokes /skill-from-chat with a purpose: turns a flow that just worked in this chat into a reusable SKILL.md."
 argument-hint: "<purpose of the skill>"
 effort: high
 ---
