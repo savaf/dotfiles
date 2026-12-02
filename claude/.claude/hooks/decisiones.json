@@ -43,6 +43,9 @@
         "domain-modeling": "Afinar la terminología del dominio: GLOSSARY.md, ADRs.",
         "horde": "Implementar en paralelo los tickets abiertos del repo con varios agentes en worktrees.",
         "session-retro": "Revisar la conversación actual para ver dónde se atascó el agente y proponer cambios de config.",
+        "ralph": "Repetir una tarea hasta que pase una comprobación verificable y un subagente nuevo la confirme.",
+        "autopilot": "Llevar una idea a código verificado de una pasada, encadenando grilling, spec, implement y code-review.",
+        "ask-skill": "Preguntar qué skill encaja con la situación entre super-board, pstack y las propias.",
         "resolving-merge-conflicts": "Resolver un conflicto de merge o rebase en curso.",
         "ninguna": "Ninguna skill encaja: pregunta directa, charla, o tarea que se hace sin skill."
       }
