@@ -1,6 +1,6 @@
-# Local decision engine
+# Decision engine
 
-Hand cheap, closed-ended decisions from Claude Code to a local "System 1" model (Clef-Flash)
+Hand cheap, closed-ended decisions from Claude Code to a "System 1" model (Clef-Flash)
 instead of spending them on the big model.
 
 ## Language
@@ -11,7 +11,7 @@ generating free text.
 _Avoid_: classification, routing (as a generic noun)
 
 **Decision engine**:
-The local service that resolves Decisions; today, Clef-Flash.
+The service that resolves Decisions; today, Clef-Flash through 9router.
 _Avoid_: router, classifier, Jev, Laya
 
 **Fail open**:
