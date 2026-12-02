@@ -16,4 +16,7 @@ export ANTHROPIC_DEFAULT_OPUS_MODEL="${ANTHROPIC_DEFAULT_OPUS_MODEL:-cc/claude-o
 export ANTHROPIC_DEFAULT_SONNET_MODEL="${ANTHROPIC_DEFAULT_SONNET_MODEL:-cc/claude-sonnet-5-5}"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-cc/claude-haiku-5-5}"
 export ANTHROPIC_DEFAULT_FABLE_MODEL="${ANTHROPIC_DEFAULT_FABLE_MODEL:-cc/claude-fable-5-2}"
+# Las sesiones van a ~/.claude (donde las leen el widget de Omarchy y session-search): un
+# CLAUDE_CONFIG_DIR heredado de otra cuenta no debe cambiarlo.
+unset CLAUDE_CONFIG_DIR
 exec claude "$@"
