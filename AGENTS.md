@@ -26,7 +26,7 @@ repo entero.
 | lazygit | `docs/lazygit.md` |
 | VS Code | `docs/vscode.md` |
 | Claude Code (settings, agentes, skills, hooks) | `docs/claude-code.md` |
-| Motor de decisiones (Clef-Flash, llama.cpp, Modo sombra) | `docs/decision-engine.md` (inglés) + `GLOSSARY.md` |
+| Motor de decisiones (Clef-Flash por 9router, Modo sombra) | `docs/decision-engine.md` (inglés) + `GLOSSARY.md` |
 | Node.js | `docs/nodejs.md` |
 | Actualizar dependencias fijadas (workflow semanal, `scripts/update-deps.sh`) | `docs/shell-and-dotfiles.md` |
 | Discos `Games` / `LIBRARY`, fstab o montajes | `docs/storage.md` |

@@ -59,8 +59,6 @@ main() {
   # coolercontrol: perfiles/modos de temperatura + watcher que cambia de modo
   # según las ventanas abiertas (ver docs/omarchy.md).
   [[ "${OS}" == "omarchy" ]] && STOW_PACKAGES+=(omarchy coolercontrol pipewire)
-  # systemd --user units for the decision engine (see docs/decision-engine.md).
-  [[ "${OS}" != "macos" ]] && STOW_PACKAGES+=(clef)
 
   # Un solo prompt de sudo para todo el bootstrap; el keep-alive del padre cubre
   # install-packages.sh, ensure_locale y ensure_stow.
@@ -92,7 +90,6 @@ main() {
   [[ "${OS}" == "omarchy" ]] && { "${ROOT_DIR}/omarchy/.local/bin/branding-select" || true; }
   # --use-gl=egl solo en equipos NVIDIA (rompe WebGL en Intel); ver browser-flags-select.
   [[ "${OS}" == "omarchy" ]] && { "${ROOT_DIR}/omarchy/.local/bin/browser-flags-select" || true; }
-  ensure_clef
   ensure_coolercontrol_mode_watcher
   ensure_sync_config_watcher
   ensure_storage_mounts

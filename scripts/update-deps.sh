@@ -3,7 +3,7 @@
 # .github/workflows/update-deps.yml cada semana, que abre un PR con el resultado; también
 # se puede correr a mano y revisar el `git diff`.
 #
-#   scripts/update-deps.sh tools    herramientas de mise, nvm, llama.cpp (+sha256), Nerd Font,
+#   scripts/update-deps.sh tools    herramientas de mise, nvm, Nerd Font,
 #                                   CLI `skills` y paquetes npm fijados
 #   scripts/update-deps.sh skills   commits de packages/claude-skills.txt (+sha256 de las fijadas
 #                                   por tarball). Va en un PR aparte: hay que AUDITARLO.
@@ -49,11 +49,6 @@ replace() {
 
 # --- Consultas (sustituibles en tests) ------------------------------------------------------
 latest_github_release() { gh api "repos/$1/releases/latest" --jq .tag_name 2>/dev/null; }
-# llama.cpp publica sus builds `bNNNNN` marcadas como prerelease; "latest" es otra cosa (v0.x).
-latest_llama_build() {
-  gh api "repos/ggml-org/llama.cpp/releases?per_page=20" \
-    --jq '[.[].tag_name | select(test("^b[0-9]+$"))][0] // empty' 2>/dev/null
-}
 latest_npm() { npm view "$1" version 2>/dev/null; }
 latest_mise() { mise latest "$1" 2>/dev/null; }
 head_commit() { gh api "repos/$1/commits/HEAD" --jq .sha 2>/dev/null; }
@@ -121,29 +116,6 @@ bump_nerd_font() {
     'NF_VERSION="(v[0-9.]+)"' 'NF_VERSION="%s"'
 }
 
-# llama.cpp: el tag y los sha256 de los dos tarballs CUDA van juntos; o todo o nada.
-bump_llama() {
-  local f="${ROOT}/scripts/modules/llama.sh" repo=ggml-org/llama.cpp cur new t url
-  local -A old_sha new_sha
-  [[ -f "${f}" ]] || return 0
-  [[ "$(<"${f}")" =~ LLAMA_CPP_VERSION=\"(b[0-9]+)\" ]] || { warn "no encuentro LLAMA_CPP_VERSION"; return 0; }
-  cur="${BASH_REMATCH[1]}"
-  new="$(latest_llama_build)" || { warn "builds de ${repo} no disponibles"; return 0; }
-  [[ "${new}" =~ ^b[0-9]+$ ]] || { warn "tag de ${repo} inesperado: '${new}'"; return 0; }
-  newer "${cur}" "${new}" || return 0
-  for t in llama cudart-llama; do
-    [[ "$(<"${f}")" =~ \[${t}\]=([0-9a-f]{64}) ]] || { warn "no encuentro el sha256 de ${t}"; return 0; }
-    old_sha[${t}]="${BASH_REMATCH[1]}"
-    url="https://github.com/${repo}/releases/download/${new}/${t}-${new}-bin-ubuntu-cuda-12.8-x64.tar.gz"
-    new_sha[${t}]="$(sha256_url "${url}")" || new_sha[${t}]=""
-    [[ "${new_sha[${t}]}" =~ ^[0-9a-f]{64}$ ]] \
-      || { warn "llama.cpp ${new}: no se pudo bajar ${url}; no se toca"; return 0; }
-  done
-  replace "${f}" "LLAMA_CPP_VERSION=\"${cur}\"" "LLAMA_CPP_VERSION=\"${new}\""
-  for t in llama cudart-llama; do replace "${f}" "${old_sha[${t}]}" "${new_sha[${t}]}"; done
-  note "${repo}: ${cur} → ${new}, sha256 recalculados (https://github.com/${repo}/releases/tag/${new})"
-}
-
 # Paquetes npm fijados como `nombre@versión` (CLI `skills` y globals con versión).
 bump_npm_pin() {
   local f="$1" pkg="$2" cur new
@@ -194,7 +166,7 @@ main() {
   local mode="${1:-}"
   : > "${CHANGES_FILE}"
   case "${mode}" in
-    tools) bump_mise; bump_nvm; bump_llama; bump_nerd_font; bump_npm_pins ;;
+    tools) bump_mise; bump_nvm; bump_nerd_font; bump_npm_pins ;;
     skills) bump_skills ;;
     *) echo "uso: $0 tools|skills" >&2; return 2 ;;
   esac

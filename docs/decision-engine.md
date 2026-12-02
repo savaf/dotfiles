@@ -49,64 +49,9 @@ suggests one.
 |---|---|
 | `claude/.claude/hooks/decision-shadow.mjs` | `UserPromptSubmit` and `PreToolUse(Agent)` hook; spawns a background worker and exits in ~30 ms |
 | `claude/.claude/hooks/decisiones.json` | Endpoint, model, key file and variable, exclusion file, questions and criteria |
-| `clef/.local/bin/decisiones-report` | Per-Decision summary of the log |
+| `claude/.local/bin/decisiones-report` | Per-Decision summary of the log |
 | `~/.config/9router.env` | The key (`ANTHROPIC_AUTH_TOKEN`); not in the repo |
 | `~/.config/decisiones/excluir.json` | Work-session list; local, not in the repo |
-
-Unused by the hook; removed in a separate PR:
-
-| Piece | What it does |
-|---|---|
-| `clef/.config/systemd/user/clef.socket` | Listens on `127.0.0.1:8770`; the first connection starts the engine |
-| `clef/.config/systemd/user/clef.service` | `systemd-socket-proxyd --exit-idle-time=300s` to `127.0.0.1:8771` |
-| `clef/.config/systemd/user/clef-server.service` | `llama-server`; `StopWhenUnneeded`, waits for `/health` 200 |
-| `clef/.local/bin/clef-server` | Wrapper: CUDA `LD_LIBRARY_PATH` and the `llama-server` flags |
-| `scripts/modules/llama.sh` | `ensure_clef()`: pinned llama.cpp, API key, enables the socket |
-| `scripts/download-clef-model.sh` | Downloads the GGUF (~6.5 GB) to `~/.local/share/clef/` |
-
-The sections Lifecycle, Install and Platforms describe the local engine, also unused by the hook.
-
-## Lifecycle
-
-- Nothing runs at boot: only `clef.socket` listens.
-- First Decision: cold start in ~4.6 s (measured through the socket on WSL2 with the RTX 3080).
-- Warm: ~90 ms (model) and ~170 ms (skill).
-- 2 min idle: `--sleep-idle-seconds 120` unloads the model (VRAM 6.6 → ~0.8 GB); wakes in ~2 s.
-- 5 min without connections: the proxy exits and `clef-server` stops; all VRAM is freed.
-- Every Claude Code session shares the same server.
-
-## Install
-
-`scripts/bootstrap.sh` calls `ensure_clef` after linking the packages. It installs only if
-`nvidia-smi -L` answers:
-
-1. Downloads the `llama` and `cudart-llama` tarballs of release `LLAMA_CPP_VERSION` (CUDA 12.8),
-   checks their sha256, and moves them to `~/.local/share/llama.cpp/<version>` with `current`
-   pointing there.
-2. Creates `~/.config/clef/api-key` (mode 600).
-3. Enables `clef.socket` with `systemctl --user`; if that fails, deletes the key.
-
-The model is separate because of its size:
-
-```sh
-scripts/download-clef-model.sh   # resumes if interrupted; HF_TOKEN speeds it up
-```
-
-- To upgrade llama.cpp: change `LLAMA_CPP_VERSION` and both `LLAMA_CPP_SHA256` in `scripts/modules/llama.sh`, then re-run the bootstrap.
-- The tarballs and the GGUF (pinned HF revision) are checked by sha256; on mismatch nothing is installed.
-- Clef needs llama.cpp ≥ b11622 (PR ggml-org/llama.cpp#29831).
-- Without the `cudart` tarball libs on `LD_LIBRARY_PATH`, `llama-server` silently runs on CPU.
-
-## Platforms
-
-| Setup | Status |
-|---|---|
-| Ubuntu/WSL2 with NVIDIA | Installed and tested end to end |
-| Arch/Omarchy with NVIDIA | Same tarball and units; untested |
-| macOS, Linux without NVIDIA | Nothing installed; fail open |
-
-- On CPU Clef-Flash is just as accurate but takes ~9 s per Decision, so it is not installed without a GPU.
-- Metal (Apple Silicon) and Vulkan are unmeasured.
 
 ## Privacy
 
