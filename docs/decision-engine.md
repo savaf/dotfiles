@@ -1,16 +1,16 @@
 # Decision engine (Clef-Flash in shadow mode)
 
 Claude Code hands closed-ended decisions to a cheap model instead of spending them on the
-big model. Vocabulary in [`GLOSSARY.md`](../GLOSSARY.md): Decision, Decision engine, Fallback,
-Fail open, Shadow mode.
+big model. Vocabulary in [`GLOSSARY.md`](../GLOSSARY.md): Decision, Decision engine, Fail open,
+Shadow mode.
 
 - **Engine**: [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) (Cloudflare, 9B,
   Apache-2.0) through 9router: `POST /v1/systemone`, model `cf/@cf/cloudflare/clef-flash`.
 - **Privacy**: prompts leave the machine, except in work sessions, which never decide. See
   [Privacy](#privacy).
-- **Fallback**: Haiku 5.5 via `claude -p`, only when the engine's confidence is below `0.6`.
 - **Shadow mode**: every Decision is made and logged; none is applied yet.
-- Identifiers in code and logs stay in Spanish (`respaldo` = fallback, `ninguna` = none).
+- Identifiers in code and logs stay in Spanish (`motor` = engine, `ninguna` = none).
+- The engine's answer is the Decision. The hook never runs `claude`.
 
 ## What gets decided
 
@@ -113,7 +113,7 @@ scripts/download-clef-model.sh   # resumes if interrupted; HF_TOKEN speeds it up
 The prompt text goes to 9router and on to Cloudflare, except in work sessions.
 
 - A work session never decides: no network call, nothing in the log, no output.
-- The check runs in the worker, before the key is read, before any request and before the fallback.
+- The check runs in the worker, before the key is read, and before any request.
 - The list lives in `~/.config/decisiones/excluir.json` (path set by `excludeFile`), never in the repo.
 - It takes three lists, all optional:
 
@@ -129,13 +129,12 @@ The prompt text goes to 9router and on to Cloudflare, except in work sessions.
 - A `cwd` that is not a git repo does not match `gitOrgs`.
 - The key is never printed or logged.
 
-## Fail open and fallback
+## Fail open
 
 - The hook never prints anything or blocks: Claude Code carries on as if the engine did not exist.
 - Without `~/.config/9router.env` or its `ANTHROPIC_AUTH_TOKEN` line, the worker exits without logging.
-- If the engine fails or takes more than 15 s: `error` is logged and the fallback is **not** called.
-- If the engine answers with confidence < `0.6`: Haiku 5.5 decides, with no tools, MCP, user settings or saved session.
-- The log is `0600` (it holds prompt text); fallback errors never include the prompt.
+- If the engine fails or takes more than 15 s: `error` is logged and `final` is `null`.
+- The log is `0600` (it holds prompt text).
 - `DECISIONES_OFF=1` turns the hook off; `DECISIONES_WORKER=1` marks the worker so it never decides in a loop.
 
 ## Log
@@ -144,13 +143,15 @@ One JSON line per Decision in `~/.local/state/decisiones/YYYY-MM.jsonl`:
 
 ```json
 {"ts":"…","session_id":"…","transcript_path":"…","decision":"skill","input":"…",
- "motor":{"choice":"code-review","confidence":0.93,"ms":322},"respaldo":null,
+ "motor":{"choice":"code-review","confidence":0.93,"ms":322},
  "final":"code-review","applied":false,"error":null}
 ```
 
 ```sh
-decisiones-report   # per Decision: volume, engine/fallback/error, chosen options
+decisiones-report   # per Decision: volume, engine/error, chosen options
 ```
+
+Lines logged before the fallback was removed also carry `respaldo`; the report still reads them.
 
 ## From shadow to acting
 
@@ -158,7 +159,7 @@ Per Decision, not global. Requirements:
 
 - ≥ 200 real log lines for that Decision.
 - ≥ 95 % accuracy of `final` on a hand-labelled sample of 50.
-- `modelo-hilo` never waits for the fallback when acting: below the threshold it fails open.
+- Below `threshold` (`0.6` in `decisiones.json`) the engine would not act: the Decision fails open.
 
 Acting is not implemented. Each Decision needs its own hook point (see
 [`docs/claude-code.md`](claude-code.md)): `updatedInput.model` in `PreToolUse(Agent)`,
@@ -173,3 +174,5 @@ Acting is not implemented. Each Decision needs its own hook point (see
 | Clef-Flash Q4 | 89 % (97 % at conf ≥ 0.6, covers 82 %) | 98 % (100 % at conf ≥ 0.6, covers 85 %) | ~90 / ~170 ms |
 | Clef-Flash Q8 | same as Q4, 9.7 GB VRAM | same as Q4 | ~80 / ~160 ms |
 | Haiku 5.5 | 98 % | 100 % | ~3.5 s |
+
+Haiku 5.5 is a comparison, not part of the pipeline.

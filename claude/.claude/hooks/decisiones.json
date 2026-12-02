@@ -6,7 +6,6 @@
   "excludeFile": "~/.config/decisiones/excluir.json",
   "timeoutMs": 15000,
   "threshold": 0.6,
-  "respaldo": { "model": "claude-haiku-5-5", "timeoutMs": 60000 },
   "logDir": "~/.local/state/decisiones",
   "maxInput": 6000,
   "agentsDir": "~/.claude/agents",

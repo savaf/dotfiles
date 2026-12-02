@@ -17,12 +17,6 @@ _Avoid_: router, classifier, Jev, Laya
 **Fail open**:
 When the engine does not answer in time or is unavailable, Claude Code keeps its default behaviour
 as if the engine did not exist.
-_Avoid_: fallback (that is a different term)
-
-**Fallback**:
-The secondary model (Haiku 5.5) that decides when the engine's confidence is below the threshold.
-Written `respaldo` in code and logs.
-_Avoid_: teacher, backup
 
 **Suggested model**:
 The `model:` an agent declares in its frontmatter. It is input to the `modelo-subagente`

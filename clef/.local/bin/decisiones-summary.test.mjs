@@ -8,18 +8,29 @@ const check = (label, actual, expected) => {
 };
 
 const row = (decision, over = {}) => ({
-    decision, motor: { choice: 'tdd', confidence: 0.9 }, respaldo: null, final: 'tdd', error: null, ...over,
+    decision, motor: { choice: 'tdd', confidence: 0.9 }, final: 'tdd', error: null, ...over,
 });
 
 console.log('--- per-Decision summary ---');
 check('counts who decided and the chosen options',
     summarize([
         row('skill'),
-        row('skill', { final: 'ninguna' }),
+        row('skill', { final: 'ninguna', respaldo: null }),
         row('skill', { respaldo: { choice: 'tdd', confidence: 1 } }),
         row('skill', { motor: null, final: null, error: 'down' }),
     ]),
     ['skill: 4 | motor 2 · respaldo 1 · error 1 | tdd 2, ninguna 1']);
+check('legacy lines with respaldo and new lines without it, mixed',
+    summarize([
+        row('skill', { respaldo: null }),
+        row('skill', { motor: { choice: 'tdd', confidence: 0.3 } }),
+        row('skill', { respaldo: { choice: 'ninguna', confidence: 1 }, final: 'ninguna' }),
+        row('skill', { motor: null, final: null, error: 'down' }),
+    ]),
+    ['skill: 4 | motor 2 · respaldo 1 · error 1 | tdd 2, ninguna 1']);
+check('a log with no respaldo has no respaldo column',
+    summarize([row('skill'), row('skill', { motor: null, final: null, error: 'down' })]),
+    ['skill: 2 | motor 1 · error 1 | tdd 1']);
 check('one line per Decision, in order of appearance',
     summarize([row('skill'), row('agent', { final: 'builder' })]).map((l) => l.split(':')[0]),
     ['skill', 'agent']);
