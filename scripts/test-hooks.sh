@@ -9,3 +9,6 @@ for t in git-guardrails guard-protected-branch guard-secrets guard-worktree-path
   echo "== ${t}"
   node "${HOOKS_DIR}/${t}.test.mjs"
 done
+
+echo "== decisiones-summary"
+node "${ROOT_DIR}/claude/.local/bin/decisiones-summary.test.mjs"

@@ -180,7 +180,7 @@ This config assumes a modern CLI toolset (installed via the package lists):
 
 ## Updating pinned dependencies
 
-Todo lo fijado del repo (mise, nvm, llama.cpp con sus 2 sha256, Nerd Font, CLI `skills`, paquetes
+Todo lo fijado del repo (mise, nvm, Nerd Font, CLI `skills`, paquetes
 npm fijados y los commits de `packages/claude-skills.txt`) lo sube
 [`.github/workflows/update-deps.yml`](../.github/workflows/update-deps.yml) cada lunes 09:00 UTC
 (o a mano con `workflow_dispatch`, solo desde `main`). Corre `scripts/update-deps.sh` en dos jobs

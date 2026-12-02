@@ -19,7 +19,6 @@ trap 'rm -rf "${work}"' EXIT
 FILES=(
   mise/.config/mise/config.toml
   scripts/modules/node.sh
-  scripts/modules/llama.sh
   scripts/install-packages.sh
   scripts/install-claude-skills.sh
   packages/global-node-packages.txt
@@ -31,7 +30,6 @@ cat > "${work}/stubs.sh" <<'STUBS'
 key() { local k="${1//[\/#@]/_}"; printf '%s' "${k}"; }
 latest_mise() { cat "${STUB_DIR}/mise-$(key "$1")" 2>/dev/null; }
 latest_github_release() { cat "${STUB_DIR}/gh-$(key "$1")" 2>/dev/null; }
-latest_llama_build() { cat "${STUB_DIR}/llama-build" 2>/dev/null; }
 latest_npm() { cat "${STUB_DIR}/npm-$(key "$1")" 2>/dev/null; }
 head_commit() { cat "${STUB_DIR}/head-$(key "$1")" 2>/dev/null; }
 sha256_url() { cat "${STUB_DIR}/sha-$(basename "$1")" 2>/dev/null; }
@@ -56,7 +54,6 @@ setup() {
   done < <(sed -n '/^\[tools\]/,/^\[[a-z]/p' "${ROOT}/mise/.config/mise/config.toml")
   grep -oE 'nvm-sh/nvm/v[0-9.]+/' "${ROOT}/scripts/modules/node.sh" | head -1 | cut -d/ -f3 > "${STUB_DIR}/gh-nvm-sh_nvm"
   grep -oE 'NF_VERSION="v[0-9.]+"' "${ROOT}/scripts/install-packages.sh" | head -1 | cut -d'"' -f2 > "${STUB_DIR}/gh-ryanoasis_nerd-fonts"
-  grep -oE 'LLAMA_CPP_VERSION="b[0-9]+"' "${ROOT}/scripts/modules/llama.sh" | cut -d'"' -f2 > "${STUB_DIR}/llama-build"
   grep -oE 'skills@[0-9][0-9.]*' "${ROOT}/scripts/install-claude-skills.sh" | head -1 | cut -d@ -f2 > "${STUB_DIR}/npm-skills"
   while IFS= read -r line; do
     if [[ "${line}" =~ ^([^#[:space:]]+/[^#[:space:]]+)#([0-9a-f]{40}) ]]; then
@@ -112,17 +109,6 @@ check "npm: sube el paquete fijado" grep -qx '@ejemplo/paquete@99.0.0' "${ROOT}/
 setup; echo 99.0.0 > "${STUB_DIR}/npm-skills"; run tools
 check "CLI skills: sube SKILLS_CLI" grep -q 'SKILLS_CLI="skills@99.0.0"' "${ROOT}/scripts/install-claude-skills.sh"
 
-# llama.cpp: tag + 2 sha256
-setup
-echo b99999 > "${STUB_DIR}/llama-build"
-h64 a > "${STUB_DIR}/sha-llama-b99999-bin-ubuntu-cuda-12.8-x64.tar.gz"
-h64 b > "${STUB_DIR}/sha-cudart-llama-b99999-bin-ubuntu-cuda-12.8-x64.tar.gz"
-run tools
-check "llama: sube el tag" grep -q 'LLAMA_CPP_VERSION="b99999"' "${ROOT}/scripts/modules/llama.sh"
-check "llama: nuevo sha256 de llama" grep -q "\[llama\]=$(h64 a)" "${ROOT}/scripts/modules/llama.sh"
-check "llama: nuevo sha256 de cudart-llama" grep -q "\[cudart-llama\]=$(h64 b)" "${ROOT}/scripts/modules/llama.sh"
-check "llama: sin deriva de regex" no_drift
-
 # skills: línea sin tarball y línea con tarball (+ hash)
 new1="$(printf 'f%.0s' {1..40})"; new2="$(printf 'e%.0s' {1..40})"
 setup
@@ -140,7 +126,6 @@ setup
 echo 0.0.1 > "${STUB_DIR}/mise-neovim"
 echo v0.0.1 > "${STUB_DIR}/gh-nvm-sh_nvm"
 echo v0.0.1 > "${STUB_DIR}/gh-ryanoasis_nerd-fonts"
-echo b1 > "${STUB_DIR}/llama-build"
 echo 0.0.1 > "${STUB_DIR}/npm-skills"
 run tools
 check "menor: no baja nada" test ! -s "${CHANGES}"
@@ -165,14 +150,6 @@ check "fuente caída: neovim intacto" grep -qxF "$(grep '^neovim' "${repo}/${mis
 check "fuente caída: avisa en stderr" grep -q 'AVISO' "${work}/err"
 check "fuente caída: sección Avisos en CHANGES_FILE" changes_has '## Avisos'
 check "fuente caída: el aviso nombra la fuente" changes_has 'nvm-sh/nvm'
-
-# llama: si falla un sha256, no toca nada
-setup
-echo b99999 > "${STUB_DIR}/llama-build"
-h64 a > "${STUB_DIR}/sha-llama-b99999-bin-ubuntu-cuda-12.8-x64.tar.gz"   # falta el de cudart
-run tools
-check "llama: un sha256 caído no toca nada" unchanged scripts/modules/llama.sh
-check "llama: avisa" changes_has 'llama.cpp'
 
 # skills: si falla el hash, no toca la línea (y sigue con otras)
 setup
