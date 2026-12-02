@@ -7,7 +7,7 @@ effort: low
 
 # Create PR
 
-Match the repo. Never impose a convention it does not use. Never create the PR before the user approves the draft.
+Match the repo. Never impose a convention it does not use. Do not wait for approval: create the PR as ready for review, then show the user the result.
 
 ## 1. Preflight
 
@@ -75,11 +75,11 @@ Bullets describe behavior, not files or implementation. Skip what CI already cov
 - Link the ticket, issue, or spec when one exists. Add `Closes #N` only when the branch or commits name that issue.
 - Scan the diff for secrets and stray debug output. Stop and say so if found.
 
-Show title, labels, base, and body. Wait for approval.
+Do not ask for approval of the draft. Stop and ask only for the cases flagged above (ambiguous base, labels or conventions, secrets found).
 
 ## 5. Push and create
 
-Ask: draft or ready for review? (Skip the question when the argument said `draft`.)
+Create it ready for review. Pass `--draft` only when the argument said `draft`.
 
 ```bash
 git push -u origin HEAD
@@ -96,4 +96,4 @@ gh pr create [--draft] --base "$BASE" --title "..." --body-file <file> --assigne
 gh pr checks
 ```
 
-Report failures about metadata (label, milestone, title) and fix them. If CI does not rerun on `gh pr edit`, say so and ask before pushing an empty commit. Return the PR URL.
+Report failures about metadata (label, milestone, title) and fix them. If CI does not rerun on `gh pr edit`, say so and ask before pushing an empty commit. Return the PR URL, the title, the base, and the body you used.
