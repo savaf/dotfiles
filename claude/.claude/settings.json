@@ -1,5 +1,6 @@
 {
   "attribution": { "commit": "" },
+  "cleanupPeriodDays": 365,
   "env": { "AI_GUARD_PROTECT_BRANCHES": "main,master" },
   "permissions": {
     "allow": [
