@@ -1,14 +1,16 @@
 # Decision engine (Clef-Flash in shadow mode)
 
-Claude Code hands closed-ended decisions to a cheap local model instead of spending them on the
-big model. Vocabulary in [`GLOSSARY.md`](../GLOSSARY.md): Decision, Decision engine, Fallback,
-Fail open, Shadow mode.
+Claude Code hands closed-ended decisions to a cheap model instead of spending them on the
+big model. Vocabulary in [`GLOSSARY.md`](../GLOSSARY.md): Decision, Decision engine, Fail open,
+Shadow mode.
 
 - **Engine**: [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) (Cloudflare, 9B,
-  Apache-2.0), `Q4_K_M` GGUF served by llama.cpp's `llama-server` on `/v1/systemone`.
-- **Fallback**: Haiku 5.5 via `claude -p`, only when the engine's confidence is below `0.6`.
+  Apache-2.0) through 9router: `POST /v1/systemone`, model `cf/@cf/cloudflare/clef-flash`.
+- **Privacy**: prompts leave the machine, except in work sessions, which never decide. See
+  [Privacy](#privacy).
 - **Shadow mode**: every Decision is made and logged; none is applied yet.
-- Identifiers in code and logs stay in Spanish (`respaldo` = fallback, `ninguna` = none).
+- Identifiers in code and logs stay in Spanish (`motor` = engine, `ninguna` = none).
+- The engine's answer is the Decision. The hook never runs `claude`.
 
 ## What gets decided
 
@@ -46,13 +48,23 @@ suggests one.
 | Piece | What it does |
 |---|---|
 | `claude/.claude/hooks/decision-shadow.mjs` | `UserPromptSubmit` and `PreToolUse(Agent)` hook; spawns a background worker and exits in ~30 ms |
+| `claude/.claude/hooks/decisiones.json` | Endpoint, model, key file and variable, exclusion file, questions and criteria |
+| `clef/.local/bin/decisiones-report` | Per-Decision summary of the log |
+| `~/.config/9router.env` | The key (`ANTHROPIC_AUTH_TOKEN`); not in the repo |
+| `~/.config/decisiones/excluir.json` | Work-session list; local, not in the repo |
+
+Unused by the hook; removed in a separate PR:
+
+| Piece | What it does |
+|---|---|
 | `clef/.config/systemd/user/clef.socket` | Listens on `127.0.0.1:8770`; the first connection starts the engine |
 | `clef/.config/systemd/user/clef.service` | `systemd-socket-proxyd --exit-idle-time=300s` to `127.0.0.1:8771` |
 | `clef/.config/systemd/user/clef-server.service` | `llama-server`; `StopWhenUnneeded`, waits for `/health` 200 |
 | `clef/.local/bin/clef-server` | Wrapper: CUDA `LD_LIBRARY_PATH` and the `llama-server` flags |
-| `clef/.local/bin/decisiones-report` | Per-Decision summary of the log |
 | `scripts/modules/llama.sh` | `ensure_clef()`: pinned llama.cpp, API key, enables the socket |
 | `scripts/download-clef-model.sh` | Downloads the GGUF (~6.5 GB) to `~/.local/share/clef/` |
+
+The sections Lifecycle, Install and Platforms describe the local engine, also unused by the hook.
 
 ## Lifecycle
 
@@ -96,13 +108,33 @@ scripts/download-clef-model.sh   # resumes if interrupted; HF_TOKEN speeds it up
 - On CPU Clef-Flash is just as accurate but takes ~9 s per Decision, so it is not installed without a GPU.
 - Metal (Apple Silicon) and Vulkan are unmeasured.
 
-## Fail open and fallback
+## Privacy
+
+The prompt text goes to 9router and on to Cloudflare, except in work sessions.
+
+- A work session never decides: no network call, nothing in the log, no output.
+- The check runs in the worker, before the key is read, and before any request.
+- The list lives in `~/.config/decisiones/excluir.json` (path set by `excludeFile`), never in the repo.
+- It takes three lists, all optional:
+
+```json
+{"paths": ["~/dir"], "gitOrgs": ["org"], "configDirs": ["~/dir"]}
+```
+
+- `paths`: the session `cwd` is under one of them (compared by path components).
+- `gitOrgs`: the `origin` remote of the repo at `cwd` belongs to one of these organizations.
+- `configDirs`: `transcript_path` or `CLAUDE_CONFIG_DIR` is under one of them.
+- Fails closed: a missing or unreadable `excluir.json`, no `cwd`, or `git` failing inside a repo
+  makes the session count as work.
+- A `cwd` that is not a git repo does not match `gitOrgs`.
+- The key is never printed or logged.
+
+## Fail open
 
 - The hook never prints anything or blocks: Claude Code carries on as if the engine did not exist.
-- Without `~/.config/clef/api-key` (engine not installed), the worker exits without logging.
-- If the engine fails or takes more than 15 s: `error` is logged and the fallback is **not** called.
-- If the engine answers with confidence < `0.6`: Haiku 5.5 decides, with no tools, MCP, user settings or saved session.
-- The log is `0600` (it holds prompt text); fallback errors never include the prompt.
+- Without `~/.config/9router.env` or its `ANTHROPIC_AUTH_TOKEN` line, the worker exits without logging.
+- If the engine fails or takes more than 15 s: `error` is logged and `final` is `null`.
+- The log is `0600` (it holds prompt text).
 - `DECISIONES_OFF=1` turns the hook off; `DECISIONES_WORKER=1` marks the worker so it never decides in a loop.
 
 ## Log
@@ -111,13 +143,15 @@ One JSON line per Decision in `~/.local/state/decisiones/YYYY-MM.jsonl`:
 
 ```json
 {"ts":"…","session_id":"…","transcript_path":"…","decision":"skill","input":"…",
- "motor":{"choice":"code-review","confidence":0.93,"ms":322},"respaldo":null,
+ "motor":{"choice":"code-review","confidence":0.93,"ms":322},
  "final":"code-review","applied":false,"error":null}
 ```
 
 ```sh
-decisiones-report   # per Decision: volume, engine/fallback/error, chosen options
+decisiones-report   # per Decision: volume, engine/error, chosen options
 ```
+
+Lines logged before the fallback was removed also carry `respaldo`; the report still reads them.
 
 ## From shadow to acting
 
@@ -125,7 +159,7 @@ Per Decision, not global. Requirements:
 
 - ≥ 200 real log lines for that Decision.
 - ≥ 95 % accuracy of `final` on a hand-labelled sample of 50.
-- `modelo-hilo` never waits for the fallback when acting: below the threshold it fails open.
+- Below `threshold` (`0.6` in `decisiones.json`) the engine would not act: the Decision fails open.
 
 Acting is not implemented. Each Decision needs its own hook point (see
 [`docs/claude-code.md`](claude-code.md)): `updatedInput.model` in `PreToolUse(Agent)`,
@@ -140,3 +174,5 @@ Acting is not implemented. Each Decision needs its own hook point (see
 | Clef-Flash Q4 | 89 % (97 % at conf ≥ 0.6, covers 82 %) | 98 % (100 % at conf ≥ 0.6, covers 85 %) | ~90 / ~170 ms |
 | Clef-Flash Q8 | same as Q4, 9.7 GB VRAM | same as Q4 | ~80 / ~160 ms |
 | Haiku 5.5 | 98 % | 100 % | ~3.5 s |
+
+Haiku 5.5 is a comparison, not part of the pipeline.
