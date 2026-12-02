@@ -2,7 +2,7 @@
 # Instala GNU stow si falta y enlaza los paquetes de config en $HOME.
 
 # Config packages that get symlinked into $HOME via stow.
-STOW_PACKAGES=(zsh bash git starship nvim tmux herdr herdr-app shell lazygit claude mise ssh)
+STOW_PACKAGES=(zsh bash git starship nvim tmux herdr herdr-app shell lazygit agents claude mise ssh)
 
 ensure_stow() {
   exists stow && return 0
@@ -26,7 +26,7 @@ stow_packages() {
     while IFS= read -r -d '' f; do
       rel="${f#"${ROOT_DIR}/${pkg}/"}"
       backup_if_real "${HOME}/${rel}" "${rel}"
-    done < <(find "${ROOT_DIR}/${pkg}" -type f -print0)
+    done < <(find "${ROOT_DIR}/${pkg}" \( -type f -o -type l \) -print0)
   done
   log "Enlazando paquetes con stow: ${STOW_PACKAGES[*]}"
   # Modo link (sin --restow): idempotente con symlinks ya correctos, así que

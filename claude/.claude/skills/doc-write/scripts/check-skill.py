@@ -1,0 +1,1 @@
+../../../../../agents/.agents/skills/doc-write/scripts/check-skill.py

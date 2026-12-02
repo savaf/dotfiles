@@ -1,0 +1,1 @@
+../../../../agents/.agents/skills/doc-write/SKILL.md

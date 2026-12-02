@@ -1,0 +1,1 @@
+../../../../agents/.agents/skills/git-commit/SKILL.md

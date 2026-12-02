@@ -1,0 +1,1 @@
+../../../../agents/.agents/skills/skill-from-chat/SKILL.md
