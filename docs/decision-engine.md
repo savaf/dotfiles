@@ -112,7 +112,7 @@ Acting is not implemented. Each Decision needs its own hook point (see
 
 ## Measurement
 
-84 own cases (44 model, 40 skill) on the RTX 3080; label sample reviewed on 2026-10-14:
+84 own cases (44 model, 40 skill) on the RTX 3080; label sample reviewed on 2026-10-14. The Clef-Flash Q4 and Q8 rows were measured on the retired local engine:
 
 | | model | skill | latency |
 |---|---|---|---|

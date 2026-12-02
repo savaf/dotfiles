@@ -109,9 +109,6 @@ check "npm: sube el paquete fijado" grep -qx '@ejemplo/paquete@99.0.0' "${ROOT}/
 setup; echo 99.0.0 > "${STUB_DIR}/npm-skills"; run tools
 check "CLI skills: sube SKILLS_CLI" grep -q 'SKILLS_CLI="skills@99.0.0"' "${ROOT}/scripts/install-claude-skills.sh"
 
-setup
-run tools
-
 # skills: línea sin tarball y línea con tarball (+ hash)
 new1="$(printf 'f%.0s' {1..40})"; new2="$(printf 'e%.0s' {1..40})"
 setup
@@ -153,9 +150,6 @@ check "fuente caída: neovim intacto" grep -qxF "$(grep '^neovim' "${repo}/${mis
 check "fuente caída: avisa en stderr" grep -q 'AVISO' "${work}/err"
 check "fuente caída: sección Avisos en CHANGES_FILE" changes_has '## Avisos'
 check "fuente caída: el aviso nombra la fuente" changes_has 'nvm-sh/nvm'
-
-setup
-run tools
 
 # skills: si falla el hash, no toca la línea (y sigue con otras)
 setup
