@@ -2,9 +2,28 @@
 # Crea ~/.config/9router.env (la clave de 9router, fuera del repo) desde la contraseña del
 # elemento `9router` de Bitwarden. Un archivo existente no se toca y ningún fallo aborta el
 # bootstrap. Pide la contraseña maestra, así que sin terminal se omite.
+# Junto al env crea ~/.config/9router.key (solo la clave, modo 600): opencode la lee con
+# {file:~/.config/9router.key} porque no puede apuntar a un archivo de líneas VAR=valor.
+write_9router_key() { # $1 clave
+  local file="${HOME}/.config/9router.key"
+  [[ -e "${file}" ]] && return 0
+  (
+    umask 077
+    printf '%s' "$1" >"${file}"
+  )
+  log "9router: ${file} creado."
+}
+
 ensure_9router_env() {
   local file="${HOME}/.config/9router.env" session="${BW_SESSION:-}" opened=0 status key=""
-  [[ -e "${file}" ]] && return 0
+  if [[ -e "${file}" ]]; then
+    # El env ya existe: si falta 9router.key se deriva de él, sin tocar Bitwarden.
+    if [[ ! -e "${HOME}/.config/9router.key" ]]; then
+      key="$(. "${file}" >/dev/null 2>&1 && printf '%s' "${ANTHROPIC_AUTH_TOKEN:-}")" || key=""
+      [[ -z "${key}" ]] || write_9router_key "${key}"
+    fi
+    return 0
+  fi
   # bw viene de mise y sus shims pueden no estar en el PATH del bootstrap.
   local PATH="${PATH}:${HOME}/.local/share/mise/shims"
   exists bw || { log "9router: sin bw (Bitwarden CLI); no se crea ${file}."; return 0; }
@@ -36,4 +55,5 @@ ensure_9router_env() {
     printf 'ANTHROPIC_BASE_URL=https://9router.savaf.cloud\nANTHROPIC_AUTH_TOKEN=%q\n' "${key}" >"${file}"
   )
   log "9router: ${file} creado."
+  write_9router_key "${key}"
 }
