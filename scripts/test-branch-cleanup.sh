@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Tests de la skill branch-cleanup con repos temporales (mktemp) y un `gh` simulado.
+# El gh falso responde `gh pr list --head <rama>` con las líneas "ESTADO número oid" de
+# $FAKE_GH/<rama> (el formato que deja el --jq real). No toca repos ni credenciales reales.
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+S="${ROOT_DIR}/agents/.agents/skills/branch-cleanup/scripts"
+TMP="$(mktemp -d)"
+trap 'rm -rf "${TMP}"' EXIT
+
+fail() { echo "FAIL: $*"; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "SKIP: falta jq"; exit 0; }
+
+export FAKE_GH="${TMP}/gh"
+mkdir -p "${TMP}/bin" "${FAKE_GH}"
+cat >"${TMP}/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1 $2" == "pr list" ]] || exit 1
+while [[ $# -gt 0 ]]; do [[ "$1" == --head ]] && { head="$2"; break; }; shift; done
+[[ -f "${FAKE_GH}/${head}" ]] && cat "${FAKE_GH}/${head}"
+exit 0
+EOF
+chmod +x "${TMP}/bin/gh"
+export PATH="${TMP}/bin:${PATH}"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+# Remoto bare + clon con main publicado.
+git init -q --bare -b main "${TMP}/remote.git"
+git clone -q "${TMP}/remote.git" "${TMP}/repo" 2>/dev/null
+cd "${TMP}/repo"
+git checkout -q -b main 2>/dev/null || true
+git commit -q --allow-empty -m base
+git push -q -u origin main
+git remote set-head origin main >/dev/null
+
+# Rama con un commit propio; la publica si $2 = push.
+mk() { # $1 rama, $2 push|local
+  git checkout -q -b "$1" main
+  git commit -q --allow-empty -m "work $1"
+  [[ "${2:-}" == push ]] && git push -q origin "$1"
+  git checkout -q main
+}
+pr() { echo "$2 $3 $(git rev-parse "$1")" >"${FAKE_GH}/$1"; } # rama ESTADO número
+
+mk merged-wt push; pr merged-wt MERGED 1
+mk merged-nowt;    pr merged-nowt MERGED 2
+mk closed-b push;  pr closed-b CLOSED 3
+mk open-b push;    pr open-b OPEN 4
+mk nopr push
+mk dirty-b push;   pr dirty-b MERGED 5
+mk unpushed-b;     pr unpushed-b CLOSED 6
+git worktree add -q "${TMP}/wt-merged" merged-wt
+git worktree add -q "${TMP}/wt-dirty" dirty-b
+echo x >"${TMP}/wt-dirty/new.txt"
+# Un commit posterior al PR fusionado cuenta como sin subir.
+git checkout -q -b late main; git commit -q --allow-empty -m late; git checkout -q main
+echo "MERGED 7 0000000000000000000000000000000000000000" >"${FAKE_GH}/late"
+
+before="$(git for-each-ref refs/heads | sha256sum)"
+plan="$("${S}/plan.sh")"
+[[ "$(git for-each-ref refs/heads | sha256sum)" == "${before}" ]] || fail "plan.sh modificó refs"
+echo "${plan}" | jq -e . >/dev/null || fail "JSON inválido"
+
+f() { echo "${plan}" | jq -r --arg b "$1" ".branches[] | select(.branch==\$b) | $2"; }
+[[ "$(f merged-wt .action)" == delete ]] || fail "merged-wt debía ser delete"
+[[ "$(f merged-wt .worktree)" == "${TMP}/wt-merged" ]] || fail "merged-wt: worktree"
+[[ "$(f merged-nowt .action)" == delete ]] || fail "merged-nowt debía ser delete"
+[[ "$(f merged-nowt .worktree)" == null ]] || fail "merged-nowt sin worktree"
+[[ "$(f closed-b .action)" == ask ]] || fail "closed-b debía ser ask"
+[[ "$(f open-b .action)" == keep ]] || fail "open-b debía ser keep"
+[[ "$(f nopr .action)" == keep && "$(f nopr .pr_state)" == none ]] || fail "nopr debía ser keep/none"
+[[ "$(f dirty-b .action)" == blocked && "$(f dirty-b .dirty)" == true ]] || fail "dirty-b debía ser blocked"
+[[ "$(f unpushed-b .unpushed)" == 1 ]] || fail "unpushed-b debía tener 1 commit sin subir"
+[[ "$(f late .unpushed)" == 1 ]] || fail "late: punta distinta de la del PR cuenta como sin subir"
+[[ "$(f main .action)" == keep && "$(f main .reason)" == "rama por defecto" ]] || fail "main: keep"
+[[ "$(echo "${plan}" | jq -r .default)" == main ]] || fail "default"
+
+# La rama actual y la por defecto nunca son candidatas, aunque tengan PR fusionado.
+git checkout -q merged-nowt
+[[ "$("${S}/plan.sh" | jq -r '.branches[] | select(.branch=="merged-nowt") | .action')" == keep ]] ||
+  fail "la rama actual debía ser keep"
+git checkout -q main
+
+# apply.sh: sin --confirmed no borra nada.
+"${S}/apply.sh" merged-nowt >/dev/null 2>&1 && fail "apply sin --confirmed debía fallar"
+git show-ref --verify --quiet refs/heads/merged-nowt || fail "apply sin --confirmed borró"
+
+# --dry-run no borra.
+"${S}/apply.sh" --confirmed --dry-run merged-nowt >/dev/null
+git show-ref --verify --quiet refs/heads/merged-nowt || fail "dry-run borró"
+
+# Rechaza rama sucia, abierta, por defecto, sin subir.
+for b in dirty-b open-b main unpushed-b; do
+  "${S}/apply.sh" --confirmed "${b}" >/dev/null 2>&1 && fail "apply aceptó ${b}"
+  git show-ref --verify --quiet "refs/heads/${b}" || fail "apply borró ${b}"
+done
+[[ -d "${TMP}/wt-dirty" ]] || fail "apply quitó el worktree sucio"
+
+# Borra rama fusionada con su worktree; no toca el remoto.
+"${S}/apply.sh" --confirmed merged-wt merged-nowt >/dev/null
+git show-ref --verify --quiet refs/heads/merged-wt && fail "merged-wt sigue"
+git show-ref --verify --quiet refs/heads/merged-nowt && fail "merged-nowt sigue"
+[[ ! -d "${TMP}/wt-merged" ]] || fail "worktree limpio no se quitó"
+git ls-remote --exit-code --heads origin merged-wt >/dev/null || fail "se borró la rama remota"
+
+# --include-unpushed permite borrar con commits sin subir (la skill los nombra antes).
+"${S}/apply.sh" --confirmed --include-unpushed unpushed-b >/dev/null
+git show-ref --verify --quiet refs/heads/unpushed-b && fail "unpushed-b sigue"
+
+echo "OK: test-branch-cleanup"
