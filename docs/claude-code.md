@@ -136,9 +136,32 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
 - `bash -c '...'` pasa tanto el `deny` como el hook: solo lo cubre el contenedor.
 - Un plugin local necesita un `node` en el `PATH`: `process.execPath` es el binario de opencode.
 
-`guardrails.permissions.json` es la lista declarativa para lo simple; se copia a mano en el
-`permissions` de `~/.config/opencode/opencode.json`. Los hooks salen de `~/.claude/hooks`
-(o de `AI_GUARD_HOOKS_DIR`).
+`opencode.json` (mismo paquete, escrito desde cero, sin ninguna clave dentro) trae:
+
+- proveedor `9router` (`@opencode/ai/providers/openai-compatible`) con `baseURL` terminado en `/v1`
+  (sin él responde 404) y los modelos que responden de verdad: `cc/claude-opus-5-5`,
+  `cc/claude-sonnet-5-5` (por defecto) y `cc/claude-haiku-4-5-20251001`. Probados el 2026-12-05:
+  `cc/claude-opus-5`, `cc/claude-sonnet-5` también responden; `cc/claude-fable-5*` dan 503,
+  `mmf/` 502 y `oc/` 400; `ag/` no está publicado.
+- la clave con `{file:~/.config/9router.key}`: `{file:}` sustituye el archivo **completo**, así que no
+  vale `9router.env` (líneas `VAR=valor`). `9router.key` (solo la clave, modo 600) lo crea
+  `ensure_9router_env` desde el mismo elemento de Bitwarden; si ya existe `9router.env` y falta la
+  clave, se deriva de él sin tocar Bitwarden. `~` se expande en `{file:}`.
+- `permissions` con las mismas reglas que `guardrails.permissions.json` (un test comprueba que no
+  difieren) y el plugin, que opencode descubre solo en `plugins/` del directorio de config (listarlo en
+  `plugins` falla: pide un directorio).
+- el agente `revisor` (revisar, investigar, resumir): niega `edit` y `write`.
+  `opencode --agent revisor`, o con `--argv '["opencode","--agent","revisor"]'`.
+
+Abrir un agente en un worktree desde herdr-app, sin lanzador:
+`herdr-app do space.new --name <repo>-<slug> --folder <worktree> --argv '["opencode","--standalone","--prompt"]' --task "…"`.
+**La `task` solo llega a opencode si `--prompt` es el último elemento del `argv`**: sin él, opencode
+interpreta el texto como un directorio o comando y falla. `--standalone` evita el servicio en segundo
+plano compartido (sin él respondió otro modelo, el último usado, no el de la config). Probado con
+opencode 2.4.5: la respuesta se lee con `hc read`.
+
+Los hooks salen de `~/.claude/hooks` (o de `AI_GUARD_HOOKS_DIR`); deben ser los de este repo: los
+instalados antes de #106 no entienden `--runtime=opencode` y el plugin deniega todo (falla cerrado).
 
 **Known false positive.** The hook matches text, not intent, so a heredoc that *documents* a
 dangerous command is blocked the same as running one. Writing this very section through `cat`
