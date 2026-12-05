@@ -10,14 +10,27 @@ FORMAT=json
 command -v gh >/dev/null 2>&1 || { echo "plan.sh: falta gh" >&2; exit 1; }
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "plan.sh: no es un repo git" >&2; exit 1; }
 
+# Rama por defecto, de la fuente más fiable a la menos: origin/HEAD, init.defaultBranch y la rama
+# del worktree principal. Además se protegen siempre main, master, trunk y todas esas fuentes,
+# porque sin origin/HEAD la elegida puede ser errónea: nunca se propone borrarlas.
+exists() { git show-ref --verify --quiet "refs/heads/$1"; }
 default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
 default="${default#origin/}"
+main_wt_branch="$(git worktree list --porcelain | awk '/^branch /{print substr($0, 8); exit} /^$/{exit}')"
+main_wt_branch="${main_wt_branch#refs/heads/}"
+protected=" main master trunk "
+for c in "${default}" "$(git config --get init.defaultBranch || true)" "${main_wt_branch}"; do
+  [[ -z "${c}" ]] || protected+="${c} "
+  [[ -n "${default}" ]] || { exists "${c:-/}" && default="${c}"; } || true
+done
 if [[ -z "${default}" ]]; then
-  for c in main master; do
-    if git show-ref --verify --quiet "refs/heads/${c}"; then default="${c}"; break; fi
-  done
+  for c in main master trunk; do exists "${c}" && { default="${c}"; break; }; done
 fi
 current="$(git branch --show-current)"
+top="$(git rev-parse --show-toplevel)"
+# Con HEAD desacoplado `current` queda vacío: se protege la rama de cada worktree en uso.
+detached=0
+[[ -n "${current}" ]] || detached=1
 
 # Imprime "ruta<TAB>1|0" (1 = worktree principal) del worktree que tiene la rama, o nada.
 worktree_of() {
@@ -40,7 +53,8 @@ while IFS= read -r b; do
   prs="$(gh pr list --head "${b}" --state all --json number,state,headRefOid \
     --jq '.[] | "\(.state) \(.number) \(.headRefOid)"')"
   pr_state=none pr_number="" pr_oid=""
-  for s in MERGED OPEN CLOSED; do
+  # OPEN primero: un PR abierto manda aunque otro PR de la rama esté fusionado.
+  for s in OPEN MERGED CLOSED; do
     line="$(printf '%s\n' "${prs}" | grep -m1 "^${s} " || true)"
     if [[ -n "${line}" ]]; then
       pr_state="$(printf '%s' "${s}" | tr '[:upper:]' '[:lower:]')"
@@ -63,7 +77,10 @@ while IFS= read -r b; do
     [[ -z "$(git -C "${wt}" status --porcelain)" ]] || dirty=1
   fi
 
-  if [[ "${b}" == "${default}" ]]; then action=keep reason="rama por defecto"
+  if [[ "${protected}" == *" ${b} "* ]]; then action=keep reason="rama por defecto"
+  elif [[ "${detached}" == 1 && -n "${wt}" && "${wt}" == "${top}" ]]; then
+    action=blocked reason="HEAD desacoplado en su worktree"
+  elif [[ "${detached}" == 1 && -n "${wt}" ]]; then action=keep reason="worktree en uso con HEAD actual desacoplado"
   elif [[ "${b}" == "${current}" ]]; then action=keep reason="rama actual"
   elif [[ "${is_main}" == 1 ]]; then action=keep reason="en uso por el worktree principal"
   elif [[ "${pr_state}" == open ]]; then action=keep reason="PR abierto"

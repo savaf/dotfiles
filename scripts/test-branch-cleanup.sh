@@ -109,4 +109,79 @@ git ls-remote --exit-code --heads origin merged-wt >/dev/null || fail "se borró
 "${S}/apply.sh" --confirmed --include-unpushed unpushed-b >/dev/null
 git show-ref --verify --quiet refs/heads/unpushed-b && fail "unpushed-b sigue"
 
+# ---- Casos de la revisión: cada uno con su repo ----
+newrepo() { # $1 dir; repo sin remoto, rama inicial $2 (por defecto main)
+  rm -f "${FAKE_GH}"/*
+  git init -q -b "${2:-main}" "$1"
+  cd "$1"
+  git commit -q --allow-empty -m base
+}
+plan_of() { "${S}/plan.sh"; }
+act() { echo "$plan" | jq -r --arg b "$1" '.branches[] | select(.branch==$b) | .action'; }
+
+# (1) Varios PRs para la rama: uno abierto manda sobre uno fusionado con otra punta.
+newrepo "${TMP}/r1"
+git checkout -q -b multi; git commit -q --allow-empty -m w; git checkout -q main
+echo "MERGED 10 1111111111111111111111111111111111111111" >"${FAKE_GH}/multi"
+echo "OPEN 11 $(git rev-parse multi)" >>"${FAKE_GH}/multi"
+plan="$(plan_of)"
+[[ "$(act multi)" == keep ]] || fail "(1) con un PR abierto nunca debe ser delete (fue $(act multi))"
+echo "$plan" | jq -e '.branches[] | select(.branch=="multi") | .pr_state=="open"' >/dev/null || fail "(1) pr_state open"
+# Con el abierto primero en la salida de gh el resultado es el mismo.
+{ echo "OPEN 11 $(git rev-parse multi)"; echo "MERGED 10 1111111111111111111111111111111111111111"; } >"${FAKE_GH}/multi"
+plan="$(plan_of)"; [[ "$(act multi)" == keep ]] || fail "(1) orden inverso"
+"${S}/apply.sh" --confirmed multi >/dev/null 2>&1 && fail "(1) apply aceptó multi"
+
+# (2) Sin origin/HEAD: trunk (sin remoto) nunca es candidata, ni main ni master.
+newrepo "${TMP}/r2" trunk
+for b in main master develop; do git branch "$b"; echo "MERGED 20 $(git rev-parse "$b")" >"${FAKE_GH}/$b"; done
+echo "MERGED 21 $(git rev-parse trunk)" >"${FAKE_GH}/trunk"
+git checkout -q -b work
+git config init.defaultBranch develop
+plan="$(plan_of)"
+for b in trunk main master develop; do
+  [[ "$(act "$b")" == keep ]] || fail "(2) ${b} protegida, fue $(act "$b")"
+done
+# trunk protegida también cuando el repo principal está en otra rama.
+git worktree add -q "${TMP}/r2-wt" -b other
+cd "${TMP}/r2-wt"
+plan="$(plan_of)"
+[[ "$(act trunk)" == keep ]] || fail "(2) trunk desde otro worktree"
+cd "${TMP}/r2"; git config --unset init.defaultBranch
+"${S}/apply.sh" --confirmed trunk main master >/dev/null 2>&1 && fail "(2) apply aceptó una protegida"
+git show-ref --verify --quiet refs/heads/trunk || fail "(2) apply borró trunk"
+
+# (3) HEAD desacoplado: no queda sin protección ninguna rama con worktree.
+newrepo "${TMP}/r3"
+git checkout -q -b used; git commit -q --allow-empty -m w; git checkout -q main
+git checkout -q -b free;  git commit -q --allow-empty -m w; git checkout -q main
+for b in used free; do echo "MERGED 30 $(git rev-parse "$b")" >"${FAKE_GH}/$b"; done
+git worktree add -q "${TMP}/r3-wt" used
+git checkout -q --detach
+plan="$(plan_of)"
+[[ "$(echo "$plan" | jq -r .current)" == "" ]] || fail "(3) current debía estar vacío"
+[[ "$(act used)" == keep ]] || fail "(3) la rama de un worktree en uso debía ser keep (fue $(act used))"
+[[ "$(act free)" == delete ]] || fail "(3) free (sin worktree) sigue siendo delete"
+"${S}/apply.sh" --confirmed used >/dev/null 2>&1 && fail "(3) apply aceptó used"
+[[ -d "${TMP}/r3-wt" ]] || fail "(3) apply quitó un worktree en uso"
+# Desacoplado en el worktree de la propia rama (p. ej. rebase): bloqueada.
+cd "${TMP}/r3-wt"; git checkout -q --detach
+plan="$(plan_of)"
+[[ "$(act free)" == delete ]] || fail "(3) free desde el worktree desacoplado"
+
+# (4) Nombres raros: git rechaza tab y salto de línea; comillas sí las acepta.
+newrepo "${TMP}/r4"
+git branch "$(printf 'a\tb')" 2>/dev/null && fail "(4) git aceptó un tab" || true
+git branch "$(printf 'a\nb')" 2>/dev/null && fail "(4) git aceptó un salto de línea" || true
+git branch 'q"uote'
+echo "MERGED 40 $(git rev-parse 'q"uote')" >"${FAKE_GH}/q\"uote" 2>/dev/null || true
+mkdir -p "${FAKE_GH}"; printf 'MERGED 40 %s\n' "$(git rev-parse 'q"uote')" >"${FAKE_GH}/q\"uote"
+git branch quote-safe; printf 'OPEN 41 %s\n' "$(git rev-parse quote-safe)" >"${FAKE_GH}/quote-safe"
+plan="$(plan_of)"
+echo "$plan" | jq -e . >/dev/null || fail "(4) JSON inválido con comillas"
+[[ "$(act 'q"uote')" == delete ]] || fail "(4) q\"uote debía ser delete"
+"${S}/apply.sh" --confirmed 'q"uote' >/dev/null
+git show-ref --verify --quiet 'refs/heads/q"uote' && fail "(4) q\"uote sigue"
+git show-ref --verify --quiet refs/heads/quote-safe || fail "(4) apply borró otra rama"
+
 echo "OK: test-branch-cleanup"

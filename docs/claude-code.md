@@ -376,7 +376,7 @@ coexist. Unprefixed on purpose: a project skill of the same name shadows the glo
 | `ask-skill` | Router for the skills outside Matt's flow (super-board, pstack, my own); defers the Matt flow to `/ask-matt`. Invoked by hand, picks one skill and does not start the work |
 | `ralph` | Loop on a task until a falsifiable check passes, then have a fresh subagent re-run it and attack the diff. Stops after 3 identical failures or the iteration cap |
 | `autopilot` | Idea to verified code by chaining installed skills (`grilling`, `to-spec`, `implement`, `code-review`). Flags: `--plan-only`, `--ralph`, `--qa`, `--no-review` |
-| `branch-cleanup` | Delete local branches and worktrees whose PR is merged. `scripts/plan.sh` is read-only (JSON); `scripts/apply.sh` deletes only with `--confirmed`, which the skill sets after the user says yes. Never touches the default or current branch, a dirty worktree, or remote branches |
+| `branch-cleanup` | Delete local branches and worktrees whose PR is merged. `scripts/plan.sh` is read-only (JSON); `scripts/apply.sh` deletes only with `--confirmed`, which the skill sets after the user says yes; `--include-unpushed` is needed for branches with unpushed commits, and `--dry-run` stops after the summary. Never touches the default or current branch, a dirty worktree, or remote branches |
 | `create-pr` | Open a PR with title, template, labels and base inferred from recent merged PRs; draft approved before creating. Its `pr-template.md` is only a fallback: the repo's template wins |
 
 `horde` and `idea-to-prs` are not user skills: they live in `home` (`.claude/skills/`) and load only in sessions opened there.
@@ -424,9 +424,9 @@ Skill and agent descriptions land in the system prompt of every request. Measure
 
 | Addition | Tokens per request |
 |---|---:|
-| 9 own skills | ~470 |
+| 10 own skills | ~487 |
 | 4 agents | ~215 |
-| **total** | **~685** |
+| **total** | **~702** |
 
 The hooks cost nothing in tokens: they are shell, not prompt. `guard-protected-branch.mjs` exits
 before spawning git when no branch is protected, and `git-guardrails.mjs` only shells out to git
