@@ -27,7 +27,6 @@ if [[ -z "${default}" ]]; then
   for c in main master trunk; do exists "${c}" && { default="${c}"; break; }; done
 fi
 current="$(git branch --show-current)"
-top="$(git rev-parse --show-toplevel)"
 # Con HEAD desacoplado `current` queda vacío: se protege la rama de cada worktree en uso.
 detached=0
 [[ -n "${current}" ]] || detached=1
@@ -78,8 +77,6 @@ while IFS= read -r b; do
   fi
 
   if [[ "${protected}" == *" ${b} "* ]]; then action=keep reason="rama por defecto"
-  elif [[ "${detached}" == 1 && -n "${wt}" && "${wt}" == "${top}" ]]; then
-    action=blocked reason="HEAD desacoplado en su worktree"
   elif [[ "${detached}" == 1 && -n "${wt}" ]]; then action=keep reason="worktree en uso con HEAD actual desacoplado"
   elif [[ "${b}" == "${current}" ]]; then action=keep reason="rama actual"
   elif [[ "${is_main}" == 1 ]]; then action=keep reason="en uso por el worktree principal"
