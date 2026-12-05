@@ -45,8 +45,18 @@ while IFS= read -r wtp; do
   done
 done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}')
 
-# Ramas base de algún PR (cualquier estado): no se borran aunque su nombre sea libre.
-bases=$'\n'"$(gh pr list --state all --limit 1000 --json baseRefName --jq '.[].baseRefName' 2>/dev/null || true)"$'\n'
+# Ramas base de algún PR (cualquier estado): no se borran aunque su nombre sea libre. Falla
+# cerrado: si la consulta falla o llega al límite (puede haber más PRs) no se emite ningún plan.
+pr_limit="${BRANCH_CLEANUP_PR_LIMIT:-1000}"
+if ! bases_raw="$(gh pr list --state all --limit "${pr_limit}" --json baseRefName --jq '.[].baseRefName' 2>&1)"; then
+  echo "plan.sh: falló la consulta de PRs (bases): ${bases_raw}" >&2
+  exit 1
+fi
+if [[ -n "${bases_raw}" && "$(printf '%s\n' "${bases_raw}" | wc -l)" -ge "${pr_limit}" ]]; then
+  echo "plan.sh: ${pr_limit} PRs o más: la lista puede estar truncada; sube BRANCH_CLEANUP_PR_LIMIT" >&2
+  exit 1
+fi
+bases=$'\n'"${bases_raw}"$'\n'
 
 # Cabezas de las ramas protegidas que existen: lo que ya llegó a ellas no cuelga de nadie.
 prot_refs=()
@@ -111,7 +121,12 @@ while IFS= read -r b; do
   wt_info="$(worktree_of "${b}")"
   if [[ -n "${wt_info}" ]]; then
     wt="${wt_info%%$'\t'*}" is_main="${wt_info##*$'\t'}"
-    [[ -z "$(git -C "${wt}" status --porcelain)" ]] || dirty=1
+    # Si no se puede leer el estado (worktree movido o borrado) no se asume limpio.
+    if st="$(git -C "${wt}" status --porcelain 2>/dev/null)"; then
+      [[ -z "${st}" ]] || dirty=1
+    else
+      dirty=2
+    fi
   fi
 
   if is_protected_name "${b}"; then action=keep reason="rama por defecto o de integración"
@@ -123,6 +138,7 @@ while IFS= read -r b; do
   elif [[ "${is_main}" == 1 ]]; then action=keep reason="en uso por el worktree principal"
   elif [[ "${pr_state}" == open ]]; then action=keep reason="PR abierto"
   elif [[ "${pr_state}" == none ]]; then action=keep reason="sin PR"
+  elif [[ "${dirty}" == 2 ]]; then action=blocked reason="no se puede leer el estado del worktree"
   elif [[ "${dirty}" == 1 ]]; then action=blocked reason="worktree con cambios sin commitear"
   elif [[ "${pr_state}" == merged ]]; then action=delete reason="PR fusionado"
   else action=ask reason="PR cerrado sin fusionar"
@@ -138,7 +154,7 @@ while IFS= read -r b; do
       "$(json_str "${b}")" "$(json_str "${action}")" "$(json_str "${reason}")" "${pr_state}" \
       "${pr_number:-null}" "$([[ -n "${wt}" ]] && json_str "${wt}" || echo null)" \
       "$([[ "${is_main}" == 1 ]] && echo true || echo false)" \
-      "$([[ "${dirty}" == 1 ]] && echo true || echo false)" "${unpushed}"
+      "$([[ "${dirty}" != 0 ]] && echo true || echo false)" "${unpushed}"
   fi
 done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 

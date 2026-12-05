@@ -20,6 +20,7 @@ cat >"${TMP}/bin/gh" <<'EOF'
 head=""
 while [[ $# -gt 0 ]]; do [[ "$1" == --head ]] && { head="$2"; break; }; shift; done
 if [[ -z "${head}" ]]; then # consulta de bases: una por línea (4.º campo "ESTADO n oid base")
+  [[ -e "${FAKE_GH_FAIL_BASES:-/nonexistent}" ]] && { echo "gh: simulated failure" >&2; exit 1; }
   cat "${FAKE_GH}"/* 2>/dev/null | awk 'NF >= 4 { print $4 }'
   exit 0
 fi
@@ -221,5 +222,39 @@ plan="$(plan_of)"
 [[ "$(act stack-a)" == keep ]] || fail "(6) una rama de la que cuelgan otras debía ser keep (fue $(act stack-a))"
 "${S}/apply.sh" --confirmed develop feature-base stack-a >/dev/null 2>&1 && fail "(6) apply aceptó una base"
 for b in develop feature-base stack-a; do git show-ref --verify --quiet "refs/heads/$b" || fail "(6) apply borró ${b}"; done
+
+# (7) La consulta de bases de PR falla o se trunca: falla cerrado, sin plan ni borrados.
+newrepo "${TMP}/r7"
+git checkout -q -b base-b main; git commit -q --allow-empty -m w; git checkout -q main
+git checkout -q -b child-b main; git commit -q --allow-empty -m c; git checkout -q main
+git checkout -q -b other-b main; git commit -q --allow-empty -m o; git checkout -q main
+echo "MERGED 70 $(git rev-parse base-b)" >"${FAKE_GH}/base-b"
+echo "OPEN 71 $(git rev-parse child-b) base-b" >"${FAKE_GH}/child-b"
+echo "OPEN 72 $(git rev-parse other-b) main" >"${FAKE_GH}/other-b"
+git checkout -q -b elsewhere7
+export FAKE_GH_FAIL_BASES="${TMP}/fail-bases"
+touch "${FAKE_GH_FAIL_BASES}"
+out="$("${S}/plan.sh" 2>/dev/null)" && fail "(7) plan.sh debía fallar si la consulta de bases falla"
+[[ "${out}" != *delete* ]] || fail "(7) plan.sh emitió un delete con la consulta rota"
+[[ -z "${out}" ]] || fail "(7) plan.sh imprimió un plan con la consulta rota"
+"${S}/apply.sh" --confirmed base-b >/dev/null 2>&1 && fail "(7) apply debía propagar el fallo"
+git show-ref --verify --quiet refs/heads/base-b || fail "(7) apply borró base-b con la consulta rota"
+rm -f "${FAKE_GH_FAIL_BASES}"
+# Truncamiento: si llegan exactamente --limit PRs puede haber más; aborta.
+BRANCH_CLEANUP_PR_LIMIT=2 "${S}/plan.sh" >/dev/null 2>&1 && fail "(7) plan.sh debía abortar al llegar al límite"
+BRANCH_CLEANUP_PR_LIMIT=2 "${S}/apply.sh" --confirmed base-b >/dev/null 2>&1 && fail "(7) apply debía abortar al llegar al límite"
+git show-ref --verify --quiet refs/heads/base-b || fail "(7) apply borró base-b con el plan truncado"
+BRANCH_CLEANUP_PR_LIMIT=5 "${S}/plan.sh" >/dev/null || fail "(7) con margen debía funcionar"
+
+# (8) Si no se puede leer el estado del worktree, no es delete ni se borra.
+newrepo "${TMP}/r8"
+git checkout -q -b gone main; git commit -q --allow-empty -m w; git checkout -q main
+echo "MERGED 80 $(git rev-parse gone)" >"${FAKE_GH}/gone"
+git worktree add -q "${TMP}/r8-wt" gone
+mv "${TMP}/r8-wt" "${TMP}/r8-wt-moved"
+plan="$(plan_of)"
+[[ "$(act gone)" == blocked ]] || fail "(8) gone con worktree ilegible debía ser blocked (fue $(act gone))"
+"${S}/apply.sh" --confirmed gone >/dev/null 2>&1 && fail "(8) apply aceptó gone"
+git show-ref --verify --quiet refs/heads/gone || fail "(8) apply borró gone"
 
 echo "OK: test-branch-cleanup"
