@@ -6,7 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${ROOT_DIR}/opencode/.config/opencode"
 CFG="${DIR}/opencode.json"
 fail() { echo "FAIL: $*"; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "SKIP: sin jq"; exit 0; }
+command -v jq >/dev/null 2>&1 || { echo "FAIL: falta jq (el CI debe tenerlo)"; exit 1; }
 
 jq -e . "${CFG}" >/dev/null || fail "opencode.json no es JSON válido"
 jq -e '.providers["9router"].settings.baseURL | endswith("/v1")' "${CFG}" >/dev/null || fail "baseURL sin /v1"
