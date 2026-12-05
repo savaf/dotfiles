@@ -51,7 +51,14 @@ step (`ensure_9router_env`, `scripts/modules/ninerouter.sh`) with mode 600:
 3. Run the bootstrap in a terminal. It asks for the Bitwarden login or master password, reads the
    key and locks the vault again. `bw` comes from mise.
 
-An existing file is never touched. To rotate the key, delete the file and run the bootstrap again.
+An existing `9router.env` is never touched. To rotate the key, delete `9router.env` **and**
+`9router.key` and run the bootstrap again.
+
+`9router.key` (mode 600, only the key) is what opencode reads with `{file:}`; the bootstrap keeps it
+next to the env. It never writes through a symlink and replaces the file atomically. An empty key is
+regenerated, a wrong mode is fixed to 600, and a non-empty key that differs from the env's token is
+kept with a warning (no values printed). The token is extracted from the env's
+`ANTHROPIC_AUTH_TOKEN=` line without sourcing the file.
 If Bitwarden fails or there is no terminal, the step is skipped and the rest of the setup is done.
 
 ## Versioned config
@@ -136,9 +143,41 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
 - `bash -c '...'` pasa tanto el `deny` como el hook: solo lo cubre el contenedor.
 - Un plugin local necesita un `node` en el `PATH`: `process.execPath` es el binario de opencode.
 
-`guardrails.permissions.json` es la lista declarativa para lo simple; se copia a mano en el
-`permissions` de `~/.config/opencode/opencode.json`. Los hooks salen de `~/.claude/hooks`
-(o de `AI_GUARD_HOOKS_DIR`).
+`opencode.json` (mismo paquete, escrito desde cero, sin ninguna clave dentro) trae:
+
+- proveedor `9router` (`@opencode/ai/providers/openai-compatible`) con `baseURL` terminado en `/v1`
+  (sin él responde 404). Modelos, probados el 2026-12-05:
+  - `gemini/gemini-3.6-flash` (por defecto), `gemini/gemini-3.5-flash-lite`,
+    `gemini/gemini-3-flash-preview` y `gemini/gemini-3.1-flash-lite-preview`: chat y `tool_calls`
+    responden.
+  - `gemini/gemini-3.8-flash`: el chat responde; la prueba de `tool_calls` dio 503/524
+    (transitorio), así que sus herramientas no están confirmadas.
+  - `cc/claude-opus-5-5`, `cc/claude-sonnet-5-5` y `cc/claude-haiku-4-5-20251001`: se mantienen,
+    pero hoy dan 404 porque 9router no tiene credenciales activas para `cc/`.
+  - Fuera de la lista: `gemini/gemini-4-argon` (404, retirado) y `gemini/gemma-4-31b-it`
+    (devuelve `tool_calls` vacío). `cc/claude-fable-5*` dio 503, `mmf/` 502 y `oc/` 400; `ag/` no
+    está publicado.
+- la clave con `{file:~/.config/9router.key}`: `{file:}` sustituye el archivo **completo**, así que no
+  vale `9router.env` (líneas `VAR=valor`). `9router.key` (solo la clave, modo 600) lo crea
+  `ensure_9router_env` desde el mismo elemento de Bitwarden; si ya existe `9router.env` y falta la
+  clave, se deriva de él sin tocar Bitwarden. `~` se expande en `{file:}`.
+- `permissions` con las mismas reglas que `guardrails.permissions.json`. La **fuente** es
+  `opencode.json`, que es lo que opencode lee; `guardrails.permissions.json` queda como espejo
+  para quien lo copie a otro lado, y `scripts/test-opencode-config.sh` falla si difieren (se edita
+  uno y se copia al otro) y el plugin, que opencode descubre solo en `plugins/` del directorio de config (listarlo en
+  `plugins` falla: pide un directorio).
+- el agente `revisor` (revisar, investigar, resumir): niega `edit` y `write`.
+  `opencode --agent revisor`, o con `--argv '["opencode","--agent","revisor"]'`.
+
+Abrir un agente en un worktree desde herdr-app, sin lanzador:
+`herdr-app do space.new --name <repo>-<slug> --folder <worktree> --argv '["opencode","--standalone","--prompt"]' --task "…"`.
+**La `task` solo llega a opencode si `--prompt` es el último elemento del `argv`**: sin él, opencode
+interpreta el texto como un directorio o comando y falla. `--standalone` evita el servicio en segundo
+plano compartido (sin él respondió otro modelo, el último usado, no el de la config). Probado con
+opencode 2.4.5: la respuesta se lee con `hc read`.
+
+Los hooks salen de `~/.claude/hooks` (o de `AI_GUARD_HOOKS_DIR`); deben ser los de este repo: los
+instalados antes de #106 no entienden `--runtime=opencode` y el plugin deniega todo (falla cerrado).
 
 **Known false positive.** The hook matches text, not intent, so a heredoc that *documents* a
 dangerous command is blocked the same as running one. Writing this very section through `cat`

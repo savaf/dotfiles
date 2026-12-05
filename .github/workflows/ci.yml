@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install jq
+        run: command -v jq || { sudo apt-get update && sudo apt-get install -y jq; }
       - name: Install shellcheck
         run: command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
       - name: Install lua

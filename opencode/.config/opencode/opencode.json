@@ -1,0 +1,137 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "update": "disable",
+  "model": "9router/gemini-3.6-flash",
+  "providers": {
+    "9router": {
+      "name": "9Router",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://9router.savaf.cloud/v1",
+        "apiKey": "{file:~/.config/9router.key}"
+      },
+      "models": {
+        "claude-opus-5-5": {
+          "modelID": "cc/claude-opus-5-5"
+        },
+        "claude-sonnet-5-5": {
+          "modelID": "cc/claude-sonnet-5-5"
+        },
+        "claude-haiku-4-5": {
+          "modelID": "cc/claude-haiku-4-5-20251001"
+        },
+        "gemini-3.8-flash": {
+          "modelID": "gemini/gemini-3.8-flash"
+        },
+        "gemini-3.6-flash": {
+          "modelID": "gemini/gemini-3.6-flash"
+        },
+        "gemini-3.5-flash-lite": {
+          "modelID": "gemini/gemini-3.5-flash-lite"
+        },
+        "gemini-3-flash-preview": {
+          "modelID": "gemini/gemini-3-flash-preview"
+        },
+        "gemini-3.1-flash-lite-preview": {
+          "modelID": "gemini/gemini-3.1-flash-lite-preview"
+        }
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git * push *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -rf *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -fr *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -r *",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/.ssh/id_*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/.npmrc",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/credentials*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.pem",
+      "effect": "deny"
+    }
+  ],
+  "agents": {
+    "revisor": {
+      "description": "Revisa, investiga y resume sin editar ni escribir",
+      "mode": "primary",
+      "system": "Eres un agente de solo lectura: revisa, investiga y resume. Nunca edites ni escribas archivos.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    }
+  }
+}

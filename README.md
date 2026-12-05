@@ -36,6 +36,7 @@ dotfiles/
 ├── shell/          # .profile
 ├── agents/         # .agents/ (neutral source: global AGENTS.md and own skills; see docs/claude-code.md)
 ├── claude/         # .claude/ (Claude Code settings, agents; CLAUDE.md and own skills link into agents/; shared across accounts)
+├── opencode/       # .config/opencode/ (opencode.json against 9router, guardrails plugin; see docs/claude-code.md)
 ├── vscode/         # settings.json (symlinked per-OS by a script)
 ├── wsl/            # .wslconfig (copied to the Windows profile on WSL)
 ├── packages/       # package lists (brew/apt/pacman/node/vscode extensions)

@@ -7,9 +7,10 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 TMP="$(mktemp -d)"
 ENVF="${TMP}/home/.config/9router.env"
+KEYF="${TMP}/home/.config/9router.key"
 LOG="${TMP}/bw.log"
 cleanup() {
-  command rm -f "${ENVF}" "${LOG}" "${TMP}/bin/bw" "${TMP}/bin/claude"
+  command rm -f "${ENVF}" "${KEYF}" "${LOG}" "${TMP}/bin/bw" "${TMP}/bin/claude"
   rmdir "${TMP}/home/.config" "${TMP}/home" "${TMP}/bin" "${TMP}" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -55,6 +56,14 @@ grep -qx 'unlock --raw' "${LOG}" || fail "no desbloqueó"
 grep -qx lock "${LOG}" || fail "no volvió a bloquear"
 [[ "$(stat -c %a "${ENVF}" 2>/dev/null || stat -f %Lp "${ENVF}")" == 600 ]] || fail "permisos distintos de 600"
 [[ "${OUT}" != *"${KEY}"* ]] || fail "imprimió la clave"
+# opencode lee la clave con {file:...}: un archivo propio, solo la clave, sin salto de línea, modo 600
+[[ "$(cat "${KEYF}")" == "${KEY}" ]] || fail "9router.key sin la clave exacta"
+[[ "$(stat -c %a "${KEYF}" 2>/dev/null || stat -f %Lp "${KEYF}")" == 600 ]] || fail "9router.key: permisos distintos de 600"
+# con el env ya existente y sin 9router.key se deriva de él, sin tocar bw
+command rm -f "${KEYF}"
+run locked "otra" 0
+[[ "$(cat "${KEYF}")" == "${KEY}" ]] || fail "no derivó 9router.key del env existente"
+[[ ! -s "${LOG}" ]] || fail "derivar 9router.key no debe usar bw"
 
 # 9router publica los modelos de Claude con prefijo cc/; el lanzador los fija y deja sobreescribir
 # shellcheck disable=SC2016 # las variables las expande el claude falso
