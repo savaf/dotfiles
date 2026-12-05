@@ -119,6 +119,27 @@ reads as a force-delete.
 The hooks also speak Cursor (`beforeShellExecution`) and Gemini (`BeforeTool`) response shapes via
 `--runtime=`, so the same file can back a project's `.cursor/hooks.json`.
 
+### opencode
+
+`opencode/.config/opencode/` (paquete Stow `opencode`) trae un plugin y una lista de permisos. El
+plugin `plugins/guardrails.js` corre en `execute.before` los mismos hooks con `--runtime=opencode`
+(entrada `{ tool, input }`, salida `{ decision: "deny", reason }`) y lanza una excepción si
+niegan; falla cerrado. `guard-secrets` traduce `shell`, `read`, `write`, `edit` y `patch` con
+`fromOpencode`. Cubre tres garantías: shell destructivo, commit/push a ramas protegidas
+(`main,master` por defecto) y secretos.
+
+Verificado con opencode 2.4.5 y un modelo de 9router:
+
+- `execute.before` corre también en subagentes (`agent: "general"`).
+- El plugin corre antes que las `permissions`: la llamada llega al plugin aunque la regla la niegue.
+- `git -C . push` **no** se normaliza frente al `deny` de `git push *`; lo cubre el hook.
+- `bash -c '...'` pasa tanto el `deny` como el hook: solo lo cubre el contenedor.
+- Un plugin local necesita un `node` en el `PATH`: `process.execPath` es el binario de opencode.
+
+`guardrails.permissions.json` es la lista declarativa para lo simple; se copia a mano en el
+`permissions` de `~/.config/opencode/opencode.json`. Los hooks salen de `~/.claude/hooks`
+(o de `AI_GUARD_HOOKS_DIR`).
+
 **Known false positive.** The hook matches text, not intent, so a heredoc that *documents* a
 dangerous command is blocked the same as running one. Writing this very section through `cat`
 tripped it. Use the `Write` tool for that content. A safety hook should over-block rather than
@@ -196,7 +217,7 @@ on the machine.
 - `AI_GUARD_DISABLE=cleanup-wt` turns it off, also in `--auto`.
 
 Tests: `bash scripts/test-hooks.sh` runs every hook test (`git-guardrails`,
-`guard-protected-branch`, `guard-secrets`, `guard-worktree-path`, `cleanup-wt`, `decision-shadow`).
+`guard-protected-branch`, `guard-secrets`, `guard-worktree-path`, `cleanup-wt`, `decision-shadow`) y el del plugin de opencode.
 Run it after touching a rule. The repo has no CI.
 
 ### Per-project switches

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-// Guardrail de shell para Claude (PreToolUse), Gemini (BeforeTool) y Cursor
-// (beforeShellExecution). Bloquea comandos destructivos e irreversibles.
+// Guardrail de shell para Claude (PreToolUse), Gemini (BeforeTool), Cursor
+// (beforeShellExecution) y opencode (plugin, ver opencode/). Bloquea comandos destructivos e irreversibles.
 // La forma de la respuesta es específica de cada runtime.
 //
 // Dos familias de reglas:
@@ -19,7 +19,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const RUNTIMES = new Set(['claude', 'gemini', 'cursor']);
+const RUNTIMES = new Set(['claude', 'gemini', 'cursor', 'opencode']);
 
 export const parseRuntime = (argv) => {
     const arg = argv.find((a) => a.startsWith('--runtime='));
@@ -34,11 +34,15 @@ export const extractCommand = (input, runtime) => {
     if (runtime === 'cursor') {
         return input?.command;
     }
+    if (runtime === 'opencode') {
+        // El plugin de opencode manda { tool, input }; solo el shell lleva comando.
+        return input?.tool === 'shell' ? input.input?.command : undefined;
+    }
     return input?.tool_input?.command;
 };
 
 export const deny = (reason, runtime) => {
-    if (runtime === 'gemini') {
+    if (runtime === 'gemini' || runtime === 'opencode') {
         return JSON.stringify({ decision: 'deny', reason });
     }
     if (runtime === 'cursor') {
@@ -276,28 +280,42 @@ const isMain = (() => {
     }
 })();
 
+// Fuera de un repo no hay rama: el refspec explícito sigue evaluándose.
+const currentBranch = () => {
+    try {
+        return execSync('git branch --show-current', {
+            encoding: 'utf8',
+            timeout: 2000,
+            stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim();
+    } catch {
+        return null;
+    }
+};
+
 if (isMain) {
     try {
         const runtime = parseRuntime(process.argv.slice(2));
         if (!runtime) {
             const reason =
-                'Missing or invalid --runtime=claude|gemini|cursor; denying command for safety.';
+                'Missing or invalid --runtime=claude|gemini|cursor|opencode; denying command for safety.';
             process.stderr.write(`[git-guardrails] ${reason}\n`);
             process.stdout.write(deny(reason, runtime));
             process.exitCode = 1;
         } else {
             const input = JSON.parse(readFileSync(0, 'utf8'));
             const command = extractCommand(input, runtime);
+            if (runtime === 'opencode' && command === undefined) {
+                // Herramienta que no es shell (read, write...): no es asunto de este hook.
+                process.exit(0);
+            }
             const cmd = typeof command === 'string' ? command : '';
             const destructive = checkDestructive(cmd);
             // Solo pagamos el subproceso de git si hay ramas protegidas y el
             // comando es un commit o un push: en la mayoría de sesiones no se ejecuta.
             const branch =
                 !destructive && protectedBranches().length && (GIT_COMMIT.test(cmd) || GIT_PUSH.test(cmd))
-                    ? execSync('git branch --show-current', {
-                          encoding: 'utf8',
-                          timeout: 2000,
-                      }).trim()
+                    ? currentBranch()
                     : null;
             const reason = destructive || evaluate(cmd, branch);
             if (reason) {

@@ -10,5 +10,8 @@ for t in git-guardrails guard-protected-branch guard-secrets guard-worktree-path
   node "${HOOKS_DIR}/${t}.test.mjs"
 done
 
+echo "== opencode guardrails"
+node "${ROOT_DIR}/opencode/.config/opencode/plugins/guardrails.test.mjs"
+
 echo "== decisiones-summary"
 node "${ROOT_DIR}/claude/.local/bin/decisiones-summary.test.mjs"

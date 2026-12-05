@@ -258,6 +258,25 @@ export function evaluatePost(toolName, input, env = process.env) {
     }
 }
 
+// opencode (v2): herramientas shell/read/write/edit/patch con `path`, `oldString`,
+// `newString`. Se traducen al vocabulario de Claude; lo desconocido pasa intacto.
+export const fromOpencode = (tool, input = {}) => {
+    switch (tool) {
+        case 'shell':
+            return ['Bash', { command: input.command }];
+        case 'read':
+            return ['Read', { file_path: input.path }];
+        case 'write':
+            return ['Write', { file_path: input.path, content: input.content }];
+        case 'edit':
+            return ['Edit', { file_path: input.path, new_string: input.newString }];
+        case 'patch':
+            return ['Write', { file_path: input.path, content: input.patch ?? input.patchText }];
+        default:
+            return [tool, input];
+    }
+};
+
 // Se ejecuta a traves de un symlink (stow): comparamos rutas reales.
 const isMain = (() => {
     try {
@@ -269,7 +288,15 @@ const isMain = (() => {
 
 if (isMain) {
     try {
-        const { hook_event_name, tool_name, tool_input } = JSON.parse(readFileSync(0, 'utf8'));
+        const raw = JSON.parse(readFileSync(0, 'utf8'));
+        if (process.argv.includes('--runtime=opencode')) {
+            const reason = evaluate(...fromOpencode(raw.tool, raw.input));
+            if (reason) {
+                process.stdout.write(JSON.stringify({ decision: 'deny', reason }));
+            }
+            process.exit(0);
+        }
+        const { hook_event_name, tool_name, tool_input } = raw;
         if (hook_event_name === 'PostToolUse') {
             const warning = evaluatePost(tool_name, tool_input);
             if (warning) {

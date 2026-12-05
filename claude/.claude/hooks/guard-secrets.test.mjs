@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { evaluate, evaluatePost } from './guard-secrets.mjs';
+import { evaluate, evaluatePost, fromOpencode } from './guard-secrets.mjs';
 
 let fail = 0;
 const check = (label, actual, expected) => {
@@ -217,6 +217,23 @@ check('E (solo comentario) empty', /^E: empty$/m.test(out), true);
 check('F entrecomillado present', /^F: present$/m.test(out), true);
 check('nunca imprime el valor', /val|comentario|dentro/.test(out), false);
 rmSync(edir, { recursive: true });
+
+console.log('\n--- runtime opencode: traduccion de herramientas ---');
+const oc = (tool, input) => {
+    const [name, ti] = fromOpencode(tool, input);
+    return evaluate(name, ti, {});
+};
+check('shell lee dotenv', oc('shell', { command: ['ca', 't .env'].join('') }), true);
+check('shell ls', oc('shell', { command: 'ls' }), false);
+check('read .env', oc('read', { path: '/p/.env' }), true);
+check('read id_rsa', oc('read', { path: '/home/u/.ssh/id_rsa' }), true);
+check('read normal', oc('read', { path: '/p/src/a.ts' }), false);
+check('read .env.example', oc('read', { path: '/p/.env.example' }), false);
+check('write con clave', oc('write', { path: 'a.js', content: 'k="sk-ant-' + 'a'.repeat(30) + '"' }), true);
+check('write normal', oc('write', { path: 'a.js', content: 'hola' }), false);
+check('edit con clave', oc('edit', { path: 'a.js', oldString: 'x', newString: 'AKIA' + 'A'.repeat(16) }), true);
+check('edit normal', oc('edit', { path: 'a.js', oldString: 'x', newString: 'y' }), false);
+check('herramienta desconocida pasa', oc('webfetch', { url: 'https://x' }), false);
 
 console.log(`\n${fail === 0 ? 'TODOS OK' : fail + ' FALLOS'}`);
 process.exit(fail ? 1 : 0);

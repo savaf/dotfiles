@@ -1,4 +1,4 @@
-import { checkDestructive, evaluate } from './git-guardrails.mjs';
+import { checkDestructive, deny, evaluate, parseRuntime } from './git-guardrails.mjs';
 
 let fail = 0;
 const check = (label, actual, expected) => {
@@ -65,6 +65,10 @@ check('push a main sin env', evaluate('git push origin main', 'feat', {}), false
 check('git -C otro repo push a main', evaluate('git -C ../otro push origin main', 'feat', prot), true);
 check('git -C otro repo push de feature', evaluate('git -C ../otro push origin feat/x', 'main', prot), false);
 check('git -C otro repo sin refspec', evaluate('git -C ../otro push', 'main', prot), false);
+
+console.log('\n--- runtime opencode ---');
+check('parseRuntime opencode', parseRuntime(['--runtime=opencode']) === 'opencode', true);
+check('deny opencode es {decision,reason}', JSON.parse(deny('x', 'opencode')).decision === 'deny', true);
 
 console.log(`\n${fail === 0 ? 'TODOS OK' : fail + ' FALLOS'}`);
 process.exit(fail ? 1 : 0);
