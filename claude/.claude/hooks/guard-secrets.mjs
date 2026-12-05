@@ -259,23 +259,44 @@ export function evaluatePost(toolName, input, env = process.env) {
 }
 
 // opencode (v2): herramientas shell/read/write/edit/patch con `path`, `oldString`,
-// `newString`. Se traducen al vocabulario de Claude; lo desconocido pasa intacto.
-export const fromOpencode = (tool, input = {}) => {
+// `newString` y `patchText`. Se traducen al vocabulario de Claude y se evaluan.
+// Falla cerrado: herramienta sin nombre o parche sin rutas extraibles se deniegan.
+const PATCH_PATH = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/gm;
+
+export const patchPaths = (text) =>
+    typeof text === 'string' ? [...text.matchAll(PATCH_PATH)].map((m) => m[1]) : [];
+
+export function evaluateOpencode(tool, input = {}, env = process.env) {
+    if (typeof tool !== 'string' || !tool) {
+        return 'Unable to parse tool call from opencode; denying for safety.';
+    }
     switch (tool) {
         case 'shell':
-            return ['Bash', { command: input.command }];
+            return evaluate('Bash', { command: input.command }, env);
         case 'read':
-            return ['Read', { file_path: input.path }];
+            return evaluate('Read', { file_path: input.path }, env);
         case 'write':
-            return ['Write', { file_path: input.path, content: input.content }];
+            return evaluate('Write', { file_path: input.path, content: input.content }, env);
         case 'edit':
-            return ['Edit', { file_path: input.path, new_string: input.newString }];
-        case 'patch':
-            return ['Write', { file_path: input.path, content: input.patch ?? input.patchText }];
+            return evaluate('Edit', { file_path: input.path, new_string: input.newString }, env);
+        case 'patch': {
+            // Un parche puede tocar varios archivos: se evalua cada ruta con el texto completo.
+            const paths = patchPaths(input.patchText);
+            if (!paths.length) {
+                return 'Unable to extract file paths from patch; denying for safety.';
+            }
+            for (const file_path of paths) {
+                const reason = evaluate('Write', { file_path, content: input.patchText }, env);
+                if (reason) {
+                    return reason;
+                }
+            }
+            return;
+        }
         default:
-            return [tool, input];
+            return evaluate(tool, input, env);
     }
-};
+}
 
 // Se ejecuta a traves de un symlink (stow): comparamos rutas reales.
 const isMain = (() => {
@@ -287,10 +308,14 @@ const isMain = (() => {
 })();
 
 if (isMain) {
+    const opencode = process.argv.includes('--runtime=opencode');
     try {
         const raw = JSON.parse(readFileSync(0, 'utf8'));
-        if (process.argv.includes('--runtime=opencode')) {
-            const reason = evaluate(...fromOpencode(raw.tool, raw.input));
+        if (opencode) {
+            if (typeof raw?.tool !== 'string' || !raw.tool) {
+                throw new Error('opencode input has no tool name');
+            }
+            const reason = evaluateOpencode(raw.tool, raw.input);
             if (reason) {
                 process.stdout.write(JSON.stringify({ decision: 'deny', reason }));
             }
@@ -314,5 +339,10 @@ if (isMain) {
         }
     } catch (e) {
         process.stderr.write(`[guard-secrets] ${e.message}\n`);
+        if (opencode) {
+            // El plugin de opencode no tolera fallar abierto: entrada ilegible = deny.
+            process.stdout.write(JSON.stringify({ decision: 'deny', reason: `guard-secrets: ${e.message}; denying for safety.` }));
+            process.exitCode = 1;
+        }
     }
 }

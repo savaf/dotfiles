@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { evaluate, evaluatePost, fromOpencode } from './guard-secrets.mjs';
+import { evaluate, evaluateOpencode, evaluatePost } from './guard-secrets.mjs';
 
 let fail = 0;
 const check = (label, actual, expected) => {
@@ -219,10 +219,7 @@ check('nunca imprime el valor', /val|comentario|dentro/.test(out), false);
 rmSync(edir, { recursive: true });
 
 console.log('\n--- runtime opencode: traduccion de herramientas ---');
-const oc = (tool, input) => {
-    const [name, ti] = fromOpencode(tool, input);
-    return evaluate(name, ti, {});
-};
+const oc = (tool, input) => evaluateOpencode(tool, input, {});
 check('shell lee dotenv', oc('shell', { command: ['ca', 't .env'].join('') }), true);
 check('shell ls', oc('shell', { command: 'ls' }), false);
 check('read .env', oc('read', { path: '/p/.env' }), true);
@@ -233,7 +230,25 @@ check('write con clave', oc('write', { path: 'a.js', content: 'k="sk-ant-' + 'a'
 check('write normal', oc('write', { path: 'a.js', content: 'hola' }), false);
 check('edit con clave', oc('edit', { path: 'a.js', oldString: 'x', newString: 'AKIA' + 'A'.repeat(16) }), true);
 check('edit normal', oc('edit', { path: 'a.js', oldString: 'x', newString: 'y' }), false);
+const patchOf = (...files) =>
+    ['*** Begin Patch', ...files.flatMap((f) => [`*** Add File: ${f}`, '+x']), '*** End Patch'].join('\n');
+const keyPatch = ['*** Begin Patch', '*** Update File: b.js', '@@', '+k="sk-ant-' + 'a'.repeat(30) + '"', '*** End Patch'].join('\n');
+check('patch normal pasa', oc('patch', { patchText: patchOf('a.js', 'b.js') }), false);
+check('patch con clave deniega', oc('patch', { patchText: keyPatch }), true);
+check('patch sin rutas deniega', oc('patch', { patchText: 'texto sin cabeceras' }), true);
+check('patch sin patchText deniega', oc('patch', {}), true);
+check('patch solo con patch/patchText undefined no usa file_path', oc('patch', { patch: patchOf('a.js') }), true);
 check('herramienta desconocida pasa', oc('webfetch', { url: 'https://x' }), false);
+
+console.log('\n--- runtime opencode: entrada invalida falla cerrado ---');
+const cli = (stdin) =>
+    spawnSync('node', [fileURLToPath(new URL('./guard-secrets.mjs', import.meta.url)), '--runtime=opencode'], { input: stdin, encoding: 'utf8' });
+for (const [label, stdin] of [['no es JSON', 'no json'], ['sin tool', '{}'], ['vacia', '']]) {
+    const r = cli(stdin);
+    check(`${label}: deny en stdout`, r.stdout.includes('"decision":"deny"'), true);
+    check(`${label}: salida != 0`, r.status !== 0, true);
+}
+check('entrada valida inocua: sin salida', cli('{"tool":"read","input":{"path":"/p/a.ts"}}').stdout, false);
 
 console.log(`\n${fail === 0 ? 'TODOS OK' : fail + ' FALLOS'}`);
 process.exit(fail ? 1 : 0);

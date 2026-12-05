@@ -34,6 +34,16 @@ check('write con clave', g('write', { path: 'a.js', content: 'sk-ant-' + 'a'.rep
 check('edit con clave', g('edit', { path: 'a.js', oldString: 'x', newString: 'AKIA' + 'A'.repeat(16) }), true);
 check('write normal', g('write', { path: 'a.js', content: 'hola' }), false);
 
+console.log('--- rama protegida (repo temporal en main) ---');
+const mainCwd = mkdtempSync(path.join(tmpdir(), 'oc-guard-main-'));
+execSync('git init -q -b main', { cwd: mainCwd });
+const onMain = (tool, input) => runGuards(tool, input, { ...opts, cwd: mainCwd });
+check('commit directo en main', onMain('shell', { command: 'git commit -m x' }), true);
+check('push sin refspec desde main', onMain('shell', { command: 'git push' }), true);
+check('push origin main desde feature', g('shell', { command: 'git push origin main' }), true);
+check('commit en feature pasa', g('shell', { command: 'git commit -m x' }), false);
+check('push de feature pasa', g('shell', { command: 'git push origin feat' }), false);
+
 console.log('--- fallo cerrado ---');
 check('hooks ausentes deniegan', runGuards('shell', { command: 'ls' }, { ...opts, hooksDir: '/no/existe' }), true);
 
