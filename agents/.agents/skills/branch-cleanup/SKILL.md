@@ -32,7 +32,7 @@ Group by `action`:
 - `delete`: PR merged, worktree clean.
 - `ask`: PR closed without merging. Ask per branch.
 - `blocked`: dirty worktree. Name it; the user must commit or discard first.
-- `keep`: open PR, no PR, default branch, current branch. List in one line.
+- `keep`: open PR, no PR, default or integration branch, current branch, a branch that is the base of a PR or has local branches hanging from it, a rebase or bisect in progress. List in one line.
 
 Flag every branch that has a `worktree` or `unpushed` > 0, with the path and the commit count.
 

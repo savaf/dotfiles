@@ -11,8 +11,8 @@ command -v gh >/dev/null 2>&1 || { echo "plan.sh: falta gh" >&2; exit 1; }
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "plan.sh: no es un repo git" >&2; exit 1; }
 
 # Rama por defecto, de la fuente más fiable a la menos: origin/HEAD, init.defaultBranch y la rama
-# del worktree principal. Además se protegen siempre main, master, trunk y todas esas fuentes,
-# porque sin origin/HEAD la elegida puede ser errónea: nunca se propone borrarlas.
+# del worktree principal. Además se protegen siempre main, master, trunk, develop, staging,
+# production, release/* y todas esas fuentes: sin origin/HEAD la elegida puede ser errónea.
 exists() { git show-ref --verify --quiet "refs/heads/$1"; }
 default="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)"
 default="${default#origin/}"
@@ -30,6 +30,44 @@ current="$(git branch --show-current)"
 # Con HEAD desacoplado `current` queda vacío: se protege la rama de cada worktree en uso.
 detached=0
 [[ -n "${current}" ]] || detached=1
+
+# Ramas que algún worktree está usando sin que salgan como `branch` en el porcelain: durante un
+# rebase, bisect o similar HEAD está desacoplado. Se leen del gitdir de CADA worktree.
+busy=$'\n'
+while IFS= read -r wtp; do
+  [[ -n "${wtp}" ]] || continue
+  gd="$(git -C "${wtp}" rev-parse --absolute-git-dir 2>/dev/null || true)"
+  [[ -n "${gd}" ]] || continue
+  for f in "${gd}/rebase-merge/head-name" "${gd}/rebase-apply/head-name" "${gd}/BISECT_START"; do
+    [[ -r "${f}" ]] || continue
+    r="$(head -n1 "${f}")"
+    busy+="${r#refs/heads/}"$'\n'
+  done
+done < <(git worktree list --porcelain | awk '/^worktree /{print substr($0, 10)}')
+
+# Ramas base de algún PR (cualquier estado): no se borran aunque su nombre sea libre.
+bases=$'\n'"$(gh pr list --state all --limit 1000 --json baseRefName --jq '.[].baseRefName' 2>/dev/null || true)"$'\n'
+
+# Cabezas de las ramas protegidas que existen: lo que ya llegó a ellas no cuelga de nadie.
+prot_refs=()
+for c in ${protected}; do exists "${c}" && prot_refs+=("refs/heads/${c}"); done
+
+# 0 si otra rama local cuelga de la punta de $1 con commits que no están en una protegida.
+has_dependents() {
+  local b="$1" o
+  [[ -n "$(git rev-list -1 "refs/heads/${b}" --not ${prot_refs[@]+"${prot_refs[@]}"})" ]] || return 1
+  while IFS= read -r o; do
+    [[ "${o}" != "${b}" ]] || continue
+    [[ "$(git rev-parse "refs/heads/${o}")" != "$(git rev-parse "refs/heads/${b}")" ]] || continue
+    git merge-base --is-ancestor "refs/heads/${b}" "refs/heads/${o}" && return 0
+  done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+  return 1
+}
+is_protected_name() {
+  [[ "${protected}" == *" $1 "* ]] && return 0
+  case "$1" in develop|staging|production|release/*) return 0 ;; esac
+  return 1
+}
 
 # Imprime "ruta<TAB>1|0" (1 = worktree principal) del worktree que tiene la rama, o nada.
 worktree_of() {
@@ -76,7 +114,10 @@ while IFS= read -r b; do
     [[ -z "$(git -C "${wt}" status --porcelain)" ]] || dirty=1
   fi
 
-  if [[ "${protected}" == *" ${b} "* ]]; then action=keep reason="rama por defecto"
+  if is_protected_name "${b}"; then action=keep reason="rama por defecto o de integración"
+  elif [[ "${busy}" == *$'\n'"${b}"$'\n'* ]]; then action=keep reason="rebase o bisect en curso"
+  elif [[ "${bases}" == *$'\n'"${b}"$'\n'* ]]; then action=keep reason="base de un PR"
+  elif has_dependents "${b}"; then action=keep reason="otras ramas locales cuelgan de ella"
   elif [[ "${detached}" == 1 && -n "${wt}" ]]; then action=keep reason="worktree en uso con HEAD actual desacoplado"
   elif [[ "${b}" == "${current}" ]]; then action=keep reason="rama actual"
   elif [[ "${is_main}" == 1 ]]; then action=keep reason="en uso por el worktree principal"

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Tests de la skill branch-cleanup con repos temporales (mktemp) y un `gh` simulado.
-# El gh falso responde `gh pr list --head <rama>` con las líneas "ESTADO número oid" de
+# El gh falso responde `gh pr list --head <rama>` con las líneas "ESTADO número oid [base]" de
 # $FAKE_GH/<rama> (el formato que deja el --jq real). No toca repos ni credenciales reales.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="${ROOT_DIR}/agents/.agents/skills/branch-cleanup/scripts"
@@ -17,7 +17,12 @@ mkdir -p "${TMP}/bin" "${FAKE_GH}"
 cat >"${TMP}/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 [[ "$1 $2" == "pr list" ]] || exit 1
+head=""
 while [[ $# -gt 0 ]]; do [[ "$1" == --head ]] && { head="$2"; break; }; shift; done
+if [[ -z "${head}" ]]; then # consulta de bases: una por línea (4.º campo "ESTADO n oid base")
+  cat "${FAKE_GH}"/* 2>/dev/null | awk 'NF >= 4 { print $4 }'
+  exit 0
+fi
 [[ -f "${FAKE_GH}/${head}" ]] && cat "${FAKE_GH}/${head}"
 exit 0
 EOF
@@ -74,7 +79,7 @@ f() { echo "${plan}" | jq -r --arg b "$1" ".branches[] | select(.branch==\$b) | 
 [[ "$(f dirty-b .action)" == blocked && "$(f dirty-b .dirty)" == true ]] || fail "dirty-b debía ser blocked"
 [[ "$(f unpushed-b .unpushed)" == 1 ]] || fail "unpushed-b debía tener 1 commit sin subir"
 [[ "$(f late .unpushed)" == 1 ]] || fail "late: punta distinta de la del PR cuenta como sin subir"
-[[ "$(f main .action)" == keep && "$(f main .reason)" == "rama por defecto" ]] || fail "main: keep"
+[[ "$(f main .action)" == keep && "$(f main .reason)" == "rama por defecto o de integración" ]] || fail "main: keep"
 [[ "$(echo "${plan}" | jq -r .default)" == main ]] || fail "default"
 
 # La rama actual y la por defecto nunca son candidatas, aunque tengan PR fusionado.
@@ -164,7 +169,7 @@ plan="$(plan_of)"
 [[ "$(act free)" == delete ]] || fail "(3) free (sin worktree) sigue siendo delete"
 "${S}/apply.sh" --confirmed used >/dev/null 2>&1 && fail "(3) apply aceptó used"
 [[ -d "${TMP}/r3-wt" ]] || fail "(3) apply quitó un worktree en uso"
-# Desacoplado en el worktree de la propia rama (p. ej. rebase): bloqueada.
+# Con HEAD desacoplado en el worktree de used, free (sin worktree) sigue siendo delete.
 cd "${TMP}/r3-wt"; git checkout -q --detach
 plan="$(plan_of)"
 [[ "$(act free)" == delete ]] || fail "(3) free desde el worktree desacoplado"
@@ -174,8 +179,7 @@ newrepo "${TMP}/r4"
 git branch "$(printf 'a\tb')" 2>/dev/null && fail "(4) git aceptó un tab" || true
 git branch "$(printf 'a\nb')" 2>/dev/null && fail "(4) git aceptó un salto de línea" || true
 git branch 'q"uote'
-echo "MERGED 40 $(git rev-parse 'q"uote')" >"${FAKE_GH}/q\"uote" 2>/dev/null || true
-mkdir -p "${FAKE_GH}"; printf 'MERGED 40 %s\n' "$(git rev-parse 'q"uote')" >"${FAKE_GH}/q\"uote"
+printf 'MERGED 40 %s\n' "$(git rev-parse 'q"uote')" >"${FAKE_GH}/q\"uote"
 git branch quote-safe; printf 'OPEN 41 %s\n' "$(git rev-parse quote-safe)" >"${FAKE_GH}/quote-safe"
 plan="$(plan_of)"
 echo "$plan" | jq -e . >/dev/null || fail "(4) JSON inválido con comillas"
@@ -183,5 +187,39 @@ echo "$plan" | jq -e . >/dev/null || fail "(4) JSON inválido con comillas"
 "${S}/apply.sh" --confirmed 'q"uote' >/dev/null
 git show-ref --verify --quiet 'refs/heads/q"uote' && fail "(4) q\"uote sigue"
 git show-ref --verify --quiet refs/heads/quote-safe || fail "(4) apply borró otra rama"
+
+# (5) Rebase en curso: HEAD desacoplado y la rama no sale como branch en el porcelain.
+newrepo "${TMP}/r5"
+echo 1 >x; git add x; git commit -q -m x1
+git checkout -q -b f; echo 2 >x; git commit -q -am x2; git checkout -q main
+echo 3 >x; git commit -q -am x3
+echo "MERGED 50 $(git rev-parse f)" >"${FAKE_GH}/f"
+git worktree add -q "${TMP}/r5-wt" f
+(cd "${TMP}/r5-wt" && git rebase main >/dev/null 2>&1) || true
+[[ -z "$(git -C "${TMP}/r5-wt" branch --show-current)" ]] || fail "(5) el rebase debía dejar HEAD desacoplado"
+plan="$(plan_of)"
+[[ "$(act f)" != delete ]] || fail "(5) f en medio de un rebase no debe ser delete"
+"${S}/apply.sh" --confirmed f >/dev/null 2>&1 && fail "(5) apply aceptó f en rebase"
+git show-ref --verify --quiet refs/heads/f || fail "(5) apply borró f"
+cd "${TMP}/r5-wt"; plan="$(plan_of)"
+[[ "$(act f)" != delete ]] || fail "(5) f no debe ser delete desde su propio worktree"
+cd "${TMP}/r5"
+
+# (6) Ramas base: develop sin origin/HEAD ni init.defaultBranch, y una base de PR con nombre libre.
+newrepo "${TMP}/r6"
+for b in develop feature-base stack-a; do
+  git checkout -q -b "$b" main; git commit -q --allow-empty -m "w $b"; git checkout -q main
+  echo "MERGED 60 $(git rev-parse "$b")" >"${FAKE_GH}/$b"
+done
+git checkout -q -b child feature-base; git commit -q --allow-empty -m child; git checkout -q main
+echo "OPEN 61 $(git rev-parse child) feature-base" >"${FAKE_GH}/child"
+git checkout -q -b stack-b stack-a; git commit -q --allow-empty -m sb; git checkout -q main
+git checkout -q -b elsewhere
+plan="$(plan_of)"
+[[ "$(act develop)" == keep ]] || fail "(6) develop debía ser keep (fue $(act develop))"
+[[ "$(act feature-base)" == keep ]] || fail "(6) la base de un PR debía ser keep (fue $(act feature-base))"
+[[ "$(act stack-a)" == keep ]] || fail "(6) una rama de la que cuelgan otras debía ser keep (fue $(act stack-a))"
+"${S}/apply.sh" --confirmed develop feature-base stack-a >/dev/null 2>&1 && fail "(6) apply aceptó una base"
+for b in develop feature-base stack-a; do git show-ref --verify --quiet "refs/heads/$b" || fail "(6) apply borró ${b}"; done
 
 echo "OK: test-branch-cleanup"
