@@ -146,10 +146,17 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
 `opencode.json` (mismo paquete, escrito desde cero, sin ninguna clave dentro) trae:
 
 - proveedor `9router` (`@opencode/ai/providers/openai-compatible`) con `baseURL` terminado en `/v1`
-  (sin él responde 404) y los modelos que responden de verdad: `cc/claude-opus-5-5`,
-  `cc/claude-sonnet-5-5` (por defecto) y `cc/claude-haiku-4-5-20251001`. Probados el 2026-12-05:
-  `cc/claude-opus-5`, `cc/claude-sonnet-5` también responden; `cc/claude-fable-5*` dan 503,
-  `mmf/` 502 y `oc/` 400; `ag/` no está publicado.
+  (sin él responde 404). Modelos, probados el 2026-12-05:
+  - `gemini/gemini-3.6-flash` (por defecto), `gemini/gemini-3.5-flash-lite`,
+    `gemini/gemini-3-flash-preview` y `gemini/gemini-3.1-flash-lite-preview`: chat y `tool_calls`
+    responden.
+  - `gemini/gemini-3.8-flash`: el chat responde; la prueba de `tool_calls` dio 503/524
+    (transitorio), así que sus herramientas no están confirmadas.
+  - `cc/claude-opus-5-5`, `cc/claude-sonnet-5-5` y `cc/claude-haiku-4-5-20251001`: se mantienen,
+    pero hoy dan 404 porque 9router no tiene credenciales activas para `cc/`.
+  - Fuera de la lista: `gemini/gemini-4-argon` (404, retirado) y `gemini/gemma-4-31b-it`
+    (devuelve `tool_calls` vacío). `cc/claude-fable-5*` dio 503, `mmf/` 502 y `oc/` 400; `ag/` no
+    está publicado.
 - la clave con `{file:~/.config/9router.key}`: `{file:}` sustituye el archivo **completo**, así que no
   vale `9router.env` (líneas `VAR=valor`). `9router.key` (solo la clave, modo 600) lo crea
   `ensure_9router_env` desde el mismo elemento de Bitwarden; si ya existe `9router.env` y falta la

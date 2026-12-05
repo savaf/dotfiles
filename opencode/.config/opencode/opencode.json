@@ -1,7 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "update": "disable",
-  "model": "9router/claude-sonnet-5-5",
+  "model": "9router/gemini-3.6-flash",
   "providers": {
     "9router": {
       "name": "9Router",
@@ -19,6 +19,21 @@
         },
         "claude-haiku-4-5": {
           "modelID": "cc/claude-haiku-4-5-20251001"
+        },
+        "gemini-3.8-flash": {
+          "modelID": "gemini/gemini-3.8-flash"
+        },
+        "gemini-3.6-flash": {
+          "modelID": "gemini/gemini-3.6-flash"
+        },
+        "gemini-3.5-flash-lite": {
+          "modelID": "gemini/gemini-3.5-flash-lite"
+        },
+        "gemini-3-flash-preview": {
+          "modelID": "gemini/gemini-3-flash-preview"
+        },
+        "gemini-3.1-flash-lite-preview": {
+          "modelID": "gemini/gemini-3.1-flash-lite-preview"
         }
       }
     }

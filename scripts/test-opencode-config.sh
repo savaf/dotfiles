@@ -12,7 +12,7 @@ jq -e . "${CFG}" >/dev/null || fail "opencode.json no es JSON válido"
 jq -e '.providers["9router"].settings.baseURL | endswith("/v1")' "${CFG}" >/dev/null || fail "baseURL sin /v1"
 jq -e '.providers["9router"].settings.apiKey | test("^\\{(file|env):[^}]+\\}$")' "${CFG}" >/dev/null \
   || fail "apiKey debe ser {file:...} o {env:...}"
-jq -e '[.providers["9router"].models[].modelID] | all(startswith("cc/"))' "${CFG}" >/dev/null || fail "modelo sin prefijo cc/"
+jq -e '[.providers["9router"].models[].modelID] | all(test("^(cc|gemini)/"))' "${CFG}" >/dev/null || fail "modelo sin prefijo cc/ o gemini/"
 jq -e '.model as $m | ($m | startswith("9router/")) and ((.providers["9router"].models | keys) | index($m | sub("^9router/"; "")) != null)' \
   "${CFG}" >/dev/null || fail "model por defecto no está entre los modelos"
 if grep -Eq 'sk-[A-Za-z0-9_-]{10,}|Bearer [A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}' "${CFG}"; then fail "parece llevar una clave"; fi
