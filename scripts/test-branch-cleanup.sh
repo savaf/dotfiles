@@ -257,4 +257,39 @@ plan="$(plan_of)"
 "${S}/apply.sh" --confirmed gone >/dev/null 2>&1 && fail "(8) apply aceptó gone"
 git show-ref --verify --quiet refs/heads/gone || fail "(8) apply borró gone"
 
+# (9) Dependientes: p y su hija child, ambas fusionadas, se borran de una vez y en orden.
+newrepo "${TMP}/r9"
+git checkout -q -b p9 main; git commit -q --allow-empty -m p
+git checkout -q -b child9 p9; git commit -q --allow-empty -m c; git checkout -q main
+echo "MERGED 90 $(git rev-parse p9)" >"${FAKE_GH}/p9"
+echo "MERGED 91 $(git rev-parse child9)" >"${FAKE_GH}/child9"
+git checkout -q -b elsewhere9
+plan="$(plan_of)"
+[[ "$(act p9)" == delete && "$(act child9)" == delete ]] || fail "(9) p y su hija fusionadas debían ser delete (fueron $(act p9)/$(act child9))"
+"${S}/apply.sh" --confirmed --dry-run p9 child9 | grep -n "rama" | head -1 | grep -q child9 || fail "(9) el orden debía empezar por la hija"
+"${S}/apply.sh" --confirmed p9 child9 >/dev/null || fail "(9) apply debía borrar ambas de una vez"
+git show-ref --verify --quiet refs/heads/p9 && fail "(9) p9 sigue"
+git show-ref --verify --quiet refs/heads/child9 && fail "(9) child9 sigue"
+
+# (10) Hija abandonada sin PR: p sigue keep. Hija con commits sin subir: p sigue keep.
+newrepo "${TMP}/r10"
+git checkout -q -b p10 main; git commit -q --allow-empty -m p
+git checkout -q -b nopr10 p10; git commit -q --allow-empty -m c; git checkout -q main
+echo "MERGED 100 $(git rev-parse p10)" >"${FAKE_GH}/p10"
+git checkout -q -b elsewhere10
+plan="$(plan_of)"
+[[ "$(act p10)" == keep ]] || fail "(10) p con hija sin PR debía ser keep (fue $(act p10))"
+"${S}/apply.sh" --confirmed p10 >/dev/null 2>&1 && fail "(10) apply aceptó p10"
+git show-ref --verify --quiet refs/heads/p10 || fail "(10) apply borró p10"
+
+newrepo "${TMP}/r11"
+git checkout -q -b p11 main; git commit -q --allow-empty -m p
+git checkout -q -b child11 p11; git commit -q --allow-empty -m c; git checkout -q main
+echo "MERGED 110 $(git rev-parse p11)" >"${FAKE_GH}/p11"
+echo "MERGED 111 $(git rev-parse p11)" >"${FAKE_GH}/child11" # PR con otra punta: la hija tiene commits sin subir
+git checkout -q -b elsewhere11
+plan="$(plan_of)"
+[[ "$(echo "$plan" | jq -r '.branches[] | select(.branch=="child11") | .unpushed')" -gt 0 ]] || fail "(11) child11 debía tener commits sin subir"
+[[ "$(act p11)" == keep ]] || fail "(11) p con hija con commits sin subir debía ser keep (fue $(act p11))"
+
 echo "OK: test-branch-cleanup"

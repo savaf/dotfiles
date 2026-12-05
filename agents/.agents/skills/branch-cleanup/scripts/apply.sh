@@ -19,9 +19,26 @@ done
 [[ ${confirmed} -eq 1 ]] || { echo "apply.sh: sin --confirmed no se borra nada" >&2; exit 2; }
 [[ ${#branches[@]} -gt 0 ]] || { echo "apply.sh: faltan ramas" >&2; exit 2; }
 
-plan="$("${HERE}/plan.sh" --tsv)"
+# Hijas primero: una rama va después de las que cuelgan de ella (las más profundas antes). Se
+# ordena por el número de ramas pedidas que son su ancestro, de mayor a menor.
+ordered=()
+while IFS= read -r line; do ordered+=("${line#*$'\t'}"); done < <(
+  for b in "${branches[@]}"; do
+    depth=0
+    for o in "${branches[@]}"; do
+      [[ "${o}" != "${b}" ]] || continue
+      git merge-base --is-ancestor "refs/heads/${o}" "refs/heads/${b}" 2>/dev/null &&
+        [[ "$(git rev-parse "refs/heads/${o}" 2>/dev/null)" != "$(git rev-parse "refs/heads/${b}" 2>/dev/null)" ]] &&
+        depth=$((depth + 1))
+    done
+    printf '%s\t%s\n' "$((1000 - depth))" "${b}"
+  done | sort -n -s -k1,1
+)
+
 rc=0
-for b in "${branches[@]}"; do
+for b in "${ordered[@]}"; do
+  # El plan se recalcula antes de CADA borrado: si falla (p. ej. gh), no se borra nada más.
+  plan="$("${HERE}/plan.sh" --tsv)" || { echo "apply.sh: plan.sh falló; no se borra ${b}" >&2; exit 1; }
   row="$(printf '%s\n' "${plan}" | awk -F'\t' -v b="${b}" '$1 == b')"
   if [[ -z "${row}" ]]; then echo "rechazada ${b}: no existe"; rc=1; continue; fi
   # awk y no read: con IFS=tab los campos vacíos (pr, worktree) se colapsarían.

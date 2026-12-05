@@ -62,16 +62,17 @@ bases=$'\n'"${bases_raw}"$'\n'
 prot_refs=()
 for c in ${protected}; do exists "${c}" && prot_refs+=("refs/heads/${c}"); done
 
-# 0 si otra rama local cuelga de la punta de $1 con commits que no están en una protegida.
-has_dependents() {
+# Ramas locales que cuelgan de $1 (la tienen como ancestro y su punta es otra). Nada si lo que
+# tiene $1 ya está en una rama protegida: entonces no cuelga de ella ninguna rama de trabajo.
+dependents_of() {
   local b="$1" o
-  [[ -n "$(git rev-list -1 "refs/heads/${b}" --not ${prot_refs[@]+"${prot_refs[@]}"})" ]] || return 1
+  [[ -n "$(git rev-list -1 "refs/heads/${b}" --not ${prot_refs[@]+"${prot_refs[@]}"})" ]] || return 0
   while IFS= read -r o; do
     [[ "${o}" != "${b}" ]] || continue
     [[ "$(git rev-parse "refs/heads/${o}")" != "$(git rev-parse "refs/heads/${b}")" ]] || continue
-    git merge-base --is-ancestor "refs/heads/${b}" "refs/heads/${o}" && return 0
+    git merge-base --is-ancestor "refs/heads/${b}" "refs/heads/${o}" && printf '%s\n' "${o}"
   done < <(git for-each-ref --format='%(refname:short)' refs/heads)
-  return 1
+  return 0
 }
 is_protected_name() {
   [[ "${protected}" == *" $1 "* ]] && return 0
@@ -88,10 +89,8 @@ worktree_of() {
 
 json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 
-first=1
-if [[ "${FORMAT}" == json ]]; then
-  printf '{"default":%s,"current":%s,"branches":[' "$(json_str "${default}")" "$(json_str "${current}")"
-fi
+rows="$(mktemp)"
+trap 'rm -f "${rows}"' EXIT
 
 while IFS= read -r b; do
   [[ -n "${b}" ]] || continue
@@ -132,7 +131,6 @@ while IFS= read -r b; do
   if is_protected_name "${b}"; then action=keep reason="rama por defecto o de integración"
   elif [[ "${busy}" == *$'\n'"${b}"$'\n'* ]]; then action=keep reason="rebase o bisect en curso"
   elif [[ "${bases}" == *$'\n'"${b}"$'\n'* ]]; then action=keep reason="base de un PR"
-  elif has_dependents "${b}"; then action=keep reason="otras ramas locales cuelgan de ella"
   elif [[ "${detached}" == 1 && -n "${wt}" ]]; then action=keep reason="worktree en uso con HEAD actual desacoplado"
   elif [[ "${b}" == "${current}" ]]; then action=keep reason="rama actual"
   elif [[ "${is_main}" == 1 ]]; then action=keep reason="en uso por el worktree principal"
@@ -144,6 +142,30 @@ while IFS= read -r b; do
   else action=ask reason="PR cerrado sin fusionar"
   fi
 
+  printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "${b}" "${action}" "${pr_state}" \
+    "${pr_number}" "${wt}" "${dirty}" "${unpushed}" "${reason}" "${is_main}" >>"${rows}"
+done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+
+# Segunda pasada: una rama con ramas locales colgando de ella solo es candidata si TODAS son
+# también delete en este mismo plan y no tienen commits sin subir. Si cualquiera es keep, ask,
+# blocked, sin PR o tiene commits sin subir, la rama sigue en keep (es lo seguro: p. ej. una hija
+# abandonada sin PR). Con eso, un padre y su hija fusionados salen juntos en un solo plan.
+# Fichero interno separado por \x1f (no es espacio, así `read` no colapsa los campos vacíos).
+field() { awk -F'\037' -v b="$1" -v n="$2" '$1 == b { print $n; exit }' "${rows}"; }
+first=1
+if [[ "${FORMAT}" == json ]]; then
+  printf '{"default":%s,"current":%s,"branches":[' "$(json_str "${default}")" "$(json_str "${current}")"
+fi
+while IFS=$'\x1f' read -r b action pr_state pr_number wt dirty unpushed reason is_main; do
+  if [[ "${action}" == delete || "${action}" == ask ]]; then
+    while IFS= read -r d; do
+      [[ -n "${d}" ]] || continue
+      if [[ "$(field "${d}" 2)" != delete || "$(field "${d}" 7)" != 0 ]]; then
+        action=keep reason="otras ramas locales cuelgan de ella"
+        break
+      fi
+    done < <(dependents_of "${b}")
+  fi
   if [[ "${FORMAT}" == tsv ]]; then
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${b}" "${action}" "${pr_state}" "${pr_number}" \
       "${wt}" "${dirty}" "${unpushed}" "${reason}"
@@ -156,7 +178,7 @@ while IFS= read -r b; do
       "$([[ "${is_main}" == 1 ]] && echo true || echo false)" \
       "$([[ "${dirty}" != 0 ]] && echo true || echo false)" "${unpushed}"
   fi
-done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+done <"${rows}"
 
 if [[ "${FORMAT}" == json ]]; then printf ']}\n'; fi
 exit 0
