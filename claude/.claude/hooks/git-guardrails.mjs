@@ -294,8 +294,8 @@ const currentBranch = () => {
 };
 
 if (isMain) {
+    const runtime = parseRuntime(process.argv.slice(2));
     try {
-        const runtime = parseRuntime(process.argv.slice(2));
         if (!runtime) {
             const reason =
                 'Missing or invalid --runtime=claude|gemini|cursor|opencode; denying command for safety.';
@@ -324,5 +324,10 @@ if (isMain) {
         }
     } catch (e) {
         process.stderr.write(`[git-guardrails] ${e.message}\n`);
+        if (runtime === 'opencode') {
+            // El plugin de opencode no tolera fallar abierto: entrada ilegible = deny.
+            process.stdout.write(deny(`git-guardrails: ${e.message}; denying for safety.`, runtime));
+            process.exitCode = 1;
+        }
     }
 }

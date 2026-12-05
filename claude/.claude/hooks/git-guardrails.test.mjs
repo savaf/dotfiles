@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { checkDestructive, deny, evaluate, parseRuntime } from './git-guardrails.mjs';
 
 let fail = 0;
@@ -69,6 +71,10 @@ check('git -C otro repo sin refspec', evaluate('git -C ../otro push', 'main', pr
 console.log('\n--- runtime opencode ---');
 check('parseRuntime opencode', parseRuntime(['--runtime=opencode']) === 'opencode', true);
 check('deny opencode es {decision,reason}', JSON.parse(deny('x', 'opencode')).decision === 'deny', true);
+
+const bad = spawnSync('node', [fileURLToPath(new URL('./git-guardrails.mjs', import.meta.url)), '--runtime=opencode'], { input: 'no json', encoding: 'utf8' });
+check('opencode: entrada invalida deniega', bad.stdout.includes('"decision":"deny"'), true);
+check('opencode: entrada invalida sale != 0', bad.status !== 0, true);
 
 console.log(`\n${fail === 0 ? 'TODOS OK' : fail + ' FALLOS'}`);
 process.exit(fail ? 1 : 0);
