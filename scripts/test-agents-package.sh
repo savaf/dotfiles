@@ -9,7 +9,7 @@ trap 'rm -rf "${TMP}"' EXIT
 
 fail() { echo "FAIL: $*"; exit 1; }
 
-SKILLS=(ai-project-init ask-skill autopilot create-pr doc-write git-commit ralph session-retro skill-from-chat)
+SKILLS=(ai-project-init ask-skill autopilot branch-cleanup create-pr doc-write git-commit ralph session-retro skill-from-chat)
 H="${TMP}/home"
 mkdir -p "${H}/.agents/skills/omarchy"
 echo ajeno >"${H}/.agents/skills/omarchy/SKILL.md"

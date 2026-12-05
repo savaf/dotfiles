@@ -335,6 +335,7 @@ Skills (`claude/.claude/skills/`, all inline):
 | `autopilot` | high |
 | `session-retro` | high |
 | `skill-from-chat` | high |
+| `branch-cleanup` | low |
 
 Rules:
 - An inline skill's `effort:` replaces the session's for that turn only.
@@ -375,6 +376,7 @@ coexist. Unprefixed on purpose: a project skill of the same name shadows the glo
 | `ask-skill` | Router for the skills outside Matt's flow (super-board, pstack, my own); defers the Matt flow to `/ask-matt`. Invoked by hand, picks one skill and does not start the work |
 | `ralph` | Loop on a task until a falsifiable check passes, then have a fresh subagent re-run it and attack the diff. Stops after 3 identical failures or the iteration cap |
 | `autopilot` | Idea to verified code by chaining installed skills (`grilling`, `to-spec`, `implement`, `code-review`). Flags: `--plan-only`, `--ralph`, `--qa`, `--no-review` |
+| `branch-cleanup` | Delete local branches and worktrees whose PR is merged. `scripts/plan.sh` is read-only (JSON); `scripts/apply.sh` deletes only with `--confirmed`, which the skill sets after the user says yes; `--include-unpushed` is needed for branches with unpushed commits, and `--dry-run` stops after the summary. Never touches the default or current branch, a dirty worktree, or remote branches |
 | `create-pr` | Open a PR with title, template, labels and base inferred from recent merged PRs; draft approved before creating. Its `pr-template.md` is only a fallback: the repo's template wins |
 
 `horde` and `idea-to-prs` are not user skills: they live in `home` (`.claude/skills/`) and load only in sessions opened there.
@@ -422,9 +424,9 @@ Skill and agent descriptions land in the system prompt of every request. Measure
 
 | Addition | Tokens per request |
 |---|---:|
-| 9 own skills | ~470 |
+| 10 own skills | ~487 |
 | 4 agents | ~215 |
-| **total** | **~685** |
+| **total** | **~702** |
 
 The hooks cost nothing in tokens: they are shell, not prompt. `guard-protected-branch.mjs` exits
 before spawning git when no branch is protected, and `git-guardrails.mjs` only shells out to git
@@ -729,11 +731,11 @@ The `agents` Stow package holds what is mine and not tied to Claude Code, so oth
 (opencode, codex) can read it without a copy:
 
 - `agents/.agents/AGENTS.md` — the global instructions. `~/.claude/CLAUDE.md` is a link to it.
-- `agents/.agents/skills/<skill>/` — the nine own skills (`ai-project-init`, `ask-skill`,
-  `autopilot`, `create-pr`, `doc-write`, `git-commit`, `ralph`, `session-retro`, `skill-from-chat`). The `claude` package keeps one
+- `agents/.agents/skills/<skill>/` — the ten own skills (`ai-project-init`, `ask-skill`,
+  `autopilot`, `branch-cleanup`, `create-pr`, `doc-write`, `git-commit`, `ralph`, `session-retro`, `skill-from-chat`). The `claude` package keeps one
   relative link per file, so `~/.claude/skills/<skill>/SKILL.md` still resolves.
 
 `~/.agents/skills/` already holds links from other installers (Omarchy, Superwhisper). Stow runs
-with `--no-folding` and links only the nine own folders, one by one; it never owns `skills/`.
+with `--no-folding` and links only the ten own folders, one by one; it never owns `skills/`.
 `AGENTS.md` is always the real file and `CLAUDE.md` the link. `scripts/test-agents-package.sh`
 checks the chain in a temporary home.
