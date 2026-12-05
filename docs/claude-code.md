@@ -154,8 +154,10 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
   vale `9router.env` (líneas `VAR=valor`). `9router.key` (solo la clave, modo 600) lo crea
   `ensure_9router_env` desde el mismo elemento de Bitwarden; si ya existe `9router.env` y falta la
   clave, se deriva de él sin tocar Bitwarden. `~` se expande en `{file:}`.
-- `permissions` con las mismas reglas que `guardrails.permissions.json` (un test comprueba que no
-  difieren) y el plugin, que opencode descubre solo en `plugins/` del directorio de config (listarlo en
+- `permissions` con las mismas reglas que `guardrails.permissions.json`. La **fuente** es
+  `opencode.json`, que es lo que opencode lee; `guardrails.permissions.json` queda como espejo
+  para quien lo copie a otro lado, y `scripts/test-opencode-config.sh` falla si difieren (se edita
+  uno y se copia al otro) y el plugin, que opencode descubre solo en `plugins/` del directorio de config (listarlo en
   `plugins` falla: pide un directorio).
 - el agente `revisor` (revisar, investigar, resumir): niega `edit` y `write`.
   `opencode --agent revisor`, o con `--argv '["opencode","--agent","revisor"]'`.

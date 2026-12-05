@@ -128,7 +128,7 @@ Or link packages manually:
 
 ```sh
 cd ~/dotfiles
-stow --no-folding zsh bash git starship nvim tmux herdr herdr-app shell lazygit claude mise   # link everything
+stow --no-folding zsh bash git starship nvim tmux herdr herdr-app shell lazygit claude opencode mise   # link everything
 stow --no-folding omarchy                                             # Omarchy only
 stow --no-folding nvim                                                # just one package
 stow -D nvim                                                          # unlink
