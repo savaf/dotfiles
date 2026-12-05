@@ -51,7 +51,14 @@ step (`ensure_9router_env`, `scripts/modules/ninerouter.sh`) with mode 600:
 3. Run the bootstrap in a terminal. It asks for the Bitwarden login or master password, reads the
    key and locks the vault again. `bw` comes from mise.
 
-An existing file is never touched. To rotate the key, delete the file and run the bootstrap again.
+An existing `9router.env` is never touched. To rotate the key, delete `9router.env` **and**
+`9router.key` and run the bootstrap again.
+
+`9router.key` (mode 600, only the key) is what opencode reads with `{file:}`; the bootstrap keeps it
+next to the env. It never writes through a symlink and replaces the file atomically. An empty key is
+regenerated, a wrong mode is fixed to 600, and a non-empty key that differs from the env's token is
+kept with a warning (no values printed). The token is extracted from the env's
+`ANTHROPIC_AUTH_TOKEN=` line without sourcing the file.
 If Bitwarden fails or there is no terminal, the step is skipped and the rest of the setup is done.
 
 ## Versioned config

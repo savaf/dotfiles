@@ -1,27 +1,54 @@
 #!/usr/bin/env bash
 # Crea ~/.config/9router.env (la clave de 9router, fuera del repo) desde la contraseña del
-# elemento `9router` de Bitwarden. Un archivo existente no se toca y ningún fallo aborta el
+# elemento `9router` de Bitwarden. Un env existente no se toca y ningún fallo aborta el
 # bootstrap. Pide la contraseña maestra, así que sin terminal se omite.
-# Junto al env crea ~/.config/9router.key (solo la clave, modo 600): opencode la lee con
+# Junto al env mantiene ~/.config/9router.key (solo la clave, modo 600): opencode la lee con
 # {file:~/.config/9router.key} porque no puede apuntar a un archivo de líneas VAR=valor.
-write_9router_key() { # $1 clave
-  local file="${HOME}/.config/9router.key"
-  [[ -e "${file}" ]] && return 0
-  (
-    umask 077
-    printf '%s' "$1" >"${file}"
-  )
-  log "9router: ${file} creado."
+# Sobre 9router.key: nunca se escribe a través de un symlink, se crea en atómico (temporal en el
+# mismo directorio con umask 077 y mv), uno vacío se regenera, el modo se corrige a 600 y una
+# clave no vacía distinta del env se conserva con un aviso (sin valores).
+write_9router_key() { # $1 clave; crea o corrige ~/.config/9router.key
+  local dir="${HOME}/.config" file="${HOME}/.config/9router.key" key="$1" tmp
+  [[ -n "${key}" ]] || return 0
+  if [[ -L "${file}" ]]; then
+    log "9router: ${file} es un symlink; no se toca."
+    return 0
+  fi
+  if [[ -e "${file}" ]]; then
+    [[ -f "${file}" ]] || { log "9router: ${file} no es un archivo regular; no se toca."; return 0; }
+    if [[ -s "${file}" ]]; then
+      [[ "$(stat -c %a "${file}" 2>/dev/null || stat -f %Lp "${file}")" == 600 ]] || chmod 600 "${file}"
+      [[ "$(cat "${file}")" == "${key}" ]] \
+        || log "9router: ${file} difiere de ANTHROPIC_AUTH_TOKEN; se conserva. Para rotar, borra 9router.env y 9router.key y re-ejecuta el bootstrap."
+      return 0
+    fi
+  fi
+  (umask 077 && mkdir -p "${dir}") || return 0
+  tmp="$(umask 077 && mktemp "${dir}/.9router.key.XXXXXX")" || return 0
+  if printf '%s' "${key}" >"${tmp}" && chmod 600 "${tmp}" && mv -f "${tmp}" "${file}"; then
+    log "9router: ${file} creado."
+  else
+    command rm -f "${tmp}"
+  fi
+}
+
+# El token del env sin ejecutarlo: solo la línea ANTHROPIC_AUTH_TOKEN=..., con el escapado de
+# printf %q (\x -> x). Cualquier otra forma (comillas, $'...') falla cerrado: sin salida.
+read_9router_token() { # $1 archivo
+  local raw
+  raw="$(sed -n 's/^ANTHROPIC_AUTH_TOKEN=//p' "$1" 2>/dev/null | tail -n 1)"
+  case "${raw}" in
+    '' | \$* | \'* | \"*) return 0 ;;
+  esac
+  printf '%s' "${raw}" | sed 's/\\\(.\)/\1/g'
 }
 
 ensure_9router_env() {
   local file="${HOME}/.config/9router.env" session="${BW_SESSION:-}" opened=0 status key=""
   if [[ -e "${file}" ]]; then
-    # El env ya existe: si falta 9router.key se deriva de él, sin tocar Bitwarden.
-    if [[ ! -e "${HOME}/.config/9router.key" ]]; then
-      key="$(. "${file}" >/dev/null 2>&1 && printf '%s' "${ANTHROPIC_AUTH_TOKEN:-}")" || key=""
-      [[ -z "${key}" ]] || write_9router_key "${key}"
-    fi
+    # El env ya existe: la clave se deriva de él, sin tocar Bitwarden.
+    key="$(read_9router_token "${file}")"
+    [[ -z "${key}" ]] || write_9router_key "${key}"
     return 0
   fi
   # bw viene de mise y sus shims pueden no estar en el PATH del bootstrap.
@@ -49,7 +76,7 @@ ensure_9router_env() {
   fi
   [[ -n "${key}" ]] || { log "9router: no hay contraseña en el elemento '9router' de Bitwarden; se omite."; return 0; }
 
-  mkdir -p "$(dirname "${file}")"
+  (umask 077 && mkdir -p "$(dirname "${file}")") || return 0
   (
     umask 077
     printf 'ANTHROPIC_BASE_URL=https://9router.savaf.cloud\nANTHROPIC_AUTH_TOKEN=%q\n' "${key}" >"${file}"
