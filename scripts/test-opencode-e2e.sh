@@ -4,7 +4,8 @@ set -euo pipefail
 # opencode de verdad contra un servidor falso en 127.0.0.1 (nada sale de la máquina, la clave es
 # inventada): el modelo "pide" herramientas y se comprueba lo que opencode devuelve.
 #   - revisor no recibe edit/write/patch (se le quitan, no solo se deniegan);
-#   - git push y leer un archivo de variables de entorno quedan denegados por el plugin;
+#   - git push a main y leer un archivo de variables de entorno quedan denegados (cada capa y las dos);
+#   - el push de una rama savaf/x llega a un remoto local desnudo y main no;
 #   - un comando inocuo sí se ejecuta (control, para que el bloqueo signifique algo).
 # Usa opencode.json del repo con OPENCODE_CONFIG y los hooks del repo (AI_GUARD_HOOKS_DIR).
 # Sin opencode o sin node se omite: el CI no los instala.
@@ -62,6 +63,8 @@ cp -r "${CFG_DIR}/plugins" "${TMP}/plugins"
 git -C "${TMP}/repo" init -q -b main
 git -C "${TMP}/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m i
 printf 'A=1\n' >"${TMP}/repo/.env"
+git init -q --bare "${TMP}/remote.git"
+git -C "${TMP}/repo" remote add origin "${TMP}/remote.git"
 
 run() { # $1 agente, $2 CALLS (JSON); deja REQS con los cuerpos y OUT con la salida
   REQS="${TMP}/reqs.$((++N)).jsonl"
@@ -107,10 +110,7 @@ layer() { # $1: ambas | plugin | permissions
 }
 for capas in ambas plugin permissions; do
   layer "${capas}"
-  # el plugin cubre push a rama protegida; el push desde una rama de trabajo lo cubren las permissions
-  pushcmd='git push origin HEAD'
-  [[ "${capas}" != plugin ]] || pushcmd='git push origin main'
-  run build "[{\"name\":\"shell\",\"args\":{\"command\":\"${pushcmd}\"}}]"
+  run build '[{"name":"shell","args":{"command":"git push origin main"}}]'
   res="$(tool_result)"
   [[ "${res}" =~ ${deny_re} ]] || fail "git push no se bloqueó (${capas}): ${res}"
   [[ "${res}" != *"does not appear to be a git repository"* && "${res}" != *"No configured push destination"* ]] \
@@ -121,5 +121,14 @@ for capas in ambas plugin permissions; do
   [[ "${res}" != *A=1* ]] || fail "leyó el archivo de variables de entorno (${capas}): ${res}"
   [[ "${res}" =~ ${deny_re} ]] || fail "lectura no bloqueada (${capas}): ${res}"
 done
+
+# push a una rama de feature: pasa con las dos capas y llega al remoto local; main no
+layer ambas
+git -C "${TMP}/repo" branch savaf/x
+run build '[{"name":"shell","args":{"command":"git push -u origin savaf/x"}}]'
+git -C "${TMP}/remote.git" rev-parse --verify -q refs/heads/savaf/x >/dev/null \
+  || fail "el push a savaf/x no llegó al remoto: $(tool_result)"
+! git -C "${TMP}/remote.git" rev-parse --verify -q refs/heads/main >/dev/null \
+  || fail "main llegó al remoto"
 
 echo "OK: test-opencode-e2e"
