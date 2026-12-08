@@ -142,6 +142,7 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
 - Las `permissions` dejan pasar `git push [-u|--set-upstream] origin savaf/*`, niegan force, `+`, `:`,
   `--all`, `--mirror` y `main`/`master` por nombre, y preguntan el resto de pushes. La decisión por
   rama la toma el hook (también con `git -C . push`, que las `permissions` no normalizan).
+- `gh pr create *` está permitido y `gh pr merge *` negado: opencode abre PRs, pero no los fusiona.
 - Los cambios de `permissions` no entran en efecto hasta reiniciar opencode.
 - `bash -c '...'` pasa tanto el `deny` como el hook: solo lo cubre el contenedor.
 - Un plugin local necesita un `node` en el `PATH`: `process.execPath` es el binario de opencode.
