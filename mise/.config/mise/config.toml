@@ -23,3 +23,6 @@ bitwarden = "2026.11.1"
 # Sin binario de mise en macOS (eza compilaría con cargo, btop es solo Linux): ahí siguen en brew.
 eza = { version = "0.23.5", os = ["linux", "windows"] }
 btop = { version = "1.4.8", os = ["linux"] }
+# `gwscli`: CLI oficial de Google Workspace. Solo se distribuye desde dl.google.com, sin versión en la URL:
+# al actualizar, descarga el binario, corre `gwscli version` y cambia versión y sha256.
+"http:gwscli" = { version = "1.0.6", url = "https://dl.google.com/workspace-cli/linux/gwscli", checksum = "sha256:443a4905c521df18484805fe6e789c02abf79435b4ac8fea3219eb3a3115b1d5", os = ["linux"], bin = "gwscli" }
