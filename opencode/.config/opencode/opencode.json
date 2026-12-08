@@ -126,6 +126,16 @@
     },
     {
       "action": "shell",
+      "resource": "gh pr create *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "gh pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
       "resource": "rm -rf *",
       "effect": "deny"
     },

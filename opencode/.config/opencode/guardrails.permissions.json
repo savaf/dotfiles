@@ -18,6 +18,8 @@
     { "action": "shell", "resource": "git push * main *", "effect": "deny" },
     { "action": "shell", "resource": "git push * master", "effect": "deny" },
     { "action": "shell", "resource": "git push * master *", "effect": "deny" },
+    { "action": "shell", "resource": "gh pr create *", "effect": "allow" },
+    { "action": "shell", "resource": "gh pr merge *", "effect": "deny" },
     { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
     { "action": "shell", "resource": "rm -fr *", "effect": "deny" },
     { "action": "shell", "resource": "rm -r *", "effect": "deny" },
