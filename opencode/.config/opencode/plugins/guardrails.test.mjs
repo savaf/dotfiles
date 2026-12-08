@@ -43,6 +43,11 @@ check('push sin refspec desde main', onMain('shell', { command: 'git push' }), t
 check('push origin main desde feature', g('shell', { command: 'git push origin main' }), true);
 check('commit en feature pasa', g('shell', { command: 'git commit -m x' }), false);
 check('push de feature pasa', g('shell', { command: 'git push origin feat' }), false);
+check('push origin HEAD desde main', onMain('shell', { command: 'git push origin HEAD' }), true);
+check('push +feat:main', g('shell', { command: 'git push origin +feat:main' }), true);
+check('git -C . push sin refspec', g('shell', { command: 'git -C . push' }), true);
+check('push -u origin savaf/x pasa', g('shell', { command: 'git push -u origin savaf/x' }), false);
+check('push origin savaf/x pasa', g('shell', { command: 'git push origin savaf/x' }), false);
 
 console.log('--- fallo cerrado ---');
 check('hooks ausentes deniegan', runGuards('shell', { command: 'ls' }, { ...opts, hooksDir: '/no/existe' }), true);

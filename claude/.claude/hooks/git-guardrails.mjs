@@ -100,11 +100,12 @@ export const SAFETY_RULES = [
                 return false;
             }
             const hasAnyForce =
-                /(?:\s|^)(?:-f|--force|--force-with-lease|--force-if-includes)(?:[=\s]|$)/.test(cmd);
+                /(?:\s|^)(?:-f|--force|--force-with-lease|--force-if-includes)(?:[=\s]|$)/.test(cmd) ||
+                /\s\+\S/.test(cmd);
             if (!hasAnyForce) {
                 return false;
             }
-            return /(?:^|\s|:|\/)(?:main|master)(?:$|\s)/.test(cmd);
+            return /(?:^|\s|:|\/|\+)(?:main|master)(?:$|\s)/.test(cmd);
         },
         reason: 'Force pushing to main/master rewrites shared history even with --force-with-lease. Never force push to protected branches.',
     },
@@ -223,36 +224,53 @@ export const isCommitOnProtected = (command, branch, env) =>
     segments(command).some(isBareCommit);
 
 // Conuco: un agente nunca empuja a una rama protegida. Cubre el refspec
-// explícito (`origin main`, `HEAD:main`, `refs/heads/main`), también con
-// `git -C <ruta>`, y el push sin refspec hecho desde la rama protegida.
+// explícito (`origin main`, `HEAD:main`, `+main`, `refs/heads/main`), también con
+// `git -C <ruta>`, `--all`/`--mirror`, y el push sin refspec hecho desde la rama
+// protegida. `HEAD` cuenta como la rama actual.
 const GIT_PUSH = /git\s+(-C\s+\S+\s+)?push(?:\s|$)/;
 
-export const isPushToProtected = (command, branch, env) => {
+// 'protected': toca una rama protegida. 'unknown': con -C la rama actual es la de
+// otro repo y no se puede verificar.
+const pushVerdict = (command, branch, env) => {
     const branches = protectedBranches(env);
     if (!branches.length) {
-        return false;
+        return null;
     }
-    return segments(command).some((segment) => {
+    let verdict = null;
+    for (const segment of segments(command)) {
         const match = segment.match(GIT_PUSH);
         if (!match) {
-            return false;
+            continue;
         }
-        const args = segment
+        const otherRepo = Boolean(match[1]);
+        const tokens = segment
             .slice(match.index + match[0].length)
             .split(/\s+/)
-            .filter((t) => t && !t.startsWith('-'));
-        const targets = args
-            .slice(1)
-            .map((ref) => ref.split(':').pop().replace(/^refs\/heads\//, ''));
-        if (targets.some((t) => branches.includes(t))) {
-            return true;
+            .filter(Boolean);
+        if (tokens.some((t) => t === '--all' || t === '--mirror')) {
+            return 'protected';
         }
-        // Sin refspec, git empuja la rama actual. Con -C la rama actual es la
-        // de otro repo y no la conocemos: solo cuenta el refspec explícito.
-        const otherRepo = Boolean(match[1]);
-        return !otherRepo && targets.length === 0 && Boolean(branch) && branches.includes(branch);
-    });
+        const targets = tokens
+            .filter((t) => !t.startsWith('-'))
+            .slice(1)
+            .map((ref) => ref.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, ''));
+        const unknownHead = targets.some((t) => t === 'HEAD' || t === '@') && otherRepo;
+        const resolved = targets.map((t) => (t === 'HEAD' || t === '@' ? branch : t));
+        if (resolved.some((t) => branches.includes(t))) {
+            return 'protected';
+        }
+        // Sin refspec, git empuja la rama actual.
+        if (!otherRepo && !targets.length && Boolean(branch) && branches.includes(branch)) {
+            return 'protected';
+        }
+        if (unknownHead || (otherRepo && !targets.length)) {
+            verdict = 'unknown';
+        }
+    }
+    return verdict;
 };
+
+export const isPushToProtected = (command, branch, env) => Boolean(pushVerdict(command, branch, env));
 
 export function evaluate(command, branch, env = process.env) {
     if (typeof command !== 'string' || !command.trim()) {
@@ -265,8 +283,12 @@ export function evaluate(command, branch, env = process.env) {
     if (isCommitOnProtected(command, branch, env)) {
         return `Cannot commit on protected branch "${branch}". Create a feature branch first.`;
     }
-    if (isPushToProtected(command, branch, env)) {
+    const push = pushVerdict(command, branch, env);
+    if (push === 'protected') {
         return 'Cannot push to a protected branch. Push your feature branch and open a PR.';
+    }
+    if (push === 'unknown') {
+        return 'Cannot verify the target branch of git -C ... push; push an explicit feature branch (git push -u origin <branch>).';
     }
 }
 

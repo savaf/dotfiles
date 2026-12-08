@@ -139,7 +139,10 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
 
 - `execute.before` corre también en subagentes (`agent: "general"`).
 - El plugin corre antes que las `permissions`: la llamada llega al plugin aunque la regla la niegue.
-- `git -C . push` **no** se normaliza frente al `deny` de `git push *`; lo cubre el hook.
+- Las `permissions` dejan pasar `git push [-u|--set-upstream] origin savaf/*`, niegan force, `+`, `:`,
+  `--all`, `--mirror` y `main`/`master` por nombre, y preguntan el resto de pushes. La decisión por
+  rama la toma el hook (también con `git -C . push`, que las `permissions` no normalizan).
+- Los cambios de `permissions` no entran en efecto hasta reiniciar opencode.
 - `bash -c '...'` pasa tanto el `deny` como el hook: solo lo cubre el contenedor.
 - Un plugin local necesita un `node` en el `PATH`: `process.execPath` es el binario de opencode.
 
@@ -186,8 +189,9 @@ under-block, so this is not worth loosening.
 
 Push to a protected branch is denied too: an explicit refspec (`origin main`, `HEAD:main`,
 `refs/heads/main`), also through `git -C <path> push`, and a push with no refspec made from the
-protected branch. With `-C` only an explicit refspec counts, because the current branch of the
-other repo is unknown.
+protected branch. `HEAD` counts as the current branch, a leading `+` counts as a force push,
+and `--all`/`--mirror` are denied. With `-C` the current branch of the other repo is unknown, so
+`git -C <path> push` needs an explicit feature-branch refspec.
 
 `guard-secrets.mjs` has two rule groups, each with an id for `AI_GUARD_DISABLE`:
 
