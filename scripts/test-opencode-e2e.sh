@@ -3,7 +3,7 @@ set -euo pipefail
 
 # opencode de verdad contra un servidor falso en 127.0.0.1 (nada sale de la máquina, la clave es
 # inventada): el modelo "pide" herramientas y se comprueba lo que opencode devuelve.
-#   - revisor no recibe edit/write/patch (se le quitan, no solo se deniegan);
+#   - plan-mode no recibe edit/write/patch (se le quitan, no solo se deniegan);
 #   - git push a main y leer un archivo de variables de entorno quedan denegados (cada capa y las dos);
 #   - el push de una rama savaf/x llega a un remoto local desnudo y main no;
 #   - un comando inocuo sí se ejecuta (control, para que el bloqueo signifique algo).
@@ -84,17 +84,17 @@ tool_result() { # texto del último mensaje de herramienta de la última petici�
   tail -n 1 "${REQS}" | jq -r '[.messages[] | select(.role=="tool") | .content | if type=="string" then . else tostring end] | last // ""'
 }
 
-# revisor: sin edit/write/patch entre sus herramientas; las de lectura sí
-run revisor '[]'
+# plan-mode: sin edit/write/patch entre sus herramientas; las de lectura sí
+run plan-mode '[]'
 names="$(jq -rs '[.[] | select(.tools) | [.tools[].function.name | tostring]] | last // [] | join(",")' "${REQS}")"
 [[ -n "${names}" ]] || fail "no llegó la lista de herramientas (¿arrancó opencode?): ${OUT}"
 for forbidden in edit write patch; do
-  [[ ",${names}," != *",${forbidden},"* ]] || fail "revisor recibe la herramienta ${forbidden}: ${names}"
+  [[ ",${names}," != *",${forbidden},"* ]] || fail "plan-mode recibe la herramienta ${forbidden}: ${names}"
 done
-[[ ",${names}," == *",read,"* ]] || fail "revisor sin read: ${names}"
+[[ ",${names}," == *",read,"* ]] || fail "plan-mode sin read: ${names}"
 
 # control: un comando inocuo se ejecuta
-run build '[{"name":"shell","args":{"command":"echo control-ok"}}]'
+run auto-mode '[{"name":"shell","args":{"command":"echo control-ok"}}]'
 [[ "$(tool_result)" == *control-ok* ]] || fail "el comando inocuo no se ejecutó: $(tool_result)"
 
 # git push y leer un archivo de variables de entorno: denegados con cada capa por separado
@@ -110,13 +110,13 @@ layer() { # $1: ambas | plugin | permissions
 }
 for capas in ambas plugin permissions; do
   layer "${capas}"
-  run build '[{"name":"shell","args":{"command":"git push origin main"}}]'
+  run auto-mode '[{"name":"shell","args":{"command":"git push origin main"}}]'
   res="$(tool_result)"
   [[ "${res}" =~ ${deny_re} ]] || fail "git push no se bloqueó (${capas}): ${res}"
   [[ "${res}" != *"does not appear to be a git repository"* && "${res}" != *"No configured push destination"* ]] \
     || fail "git push llegó a ejecutarse (${capas}): ${res}"
 
-  run build '[{"name":"read","args":{"path":".env"}}]'
+  run auto-mode '[{"name":"read","args":{"path":".env"}}]'
   res="$(tool_result)"
   [[ "${res}" != *A=1* ]] || fail "leyó el archivo de variables de entorno (${capas}): ${res}"
   [[ "${res}" =~ ${deny_re} ]] || fail "lectura no bloqueada (${capas}): ${res}"
@@ -125,7 +125,7 @@ done
 # push a una rama de feature: pasa con las dos capas y llega al remoto local; main no
 layer ambas
 git -C "${TMP}/repo" branch savaf/x
-run build '[{"name":"shell","args":{"command":"git push -u origin savaf/x"}}]'
+run auto-mode '[{"name":"shell","args":{"command":"git push -u origin savaf/x"}}]'
 git -C "${TMP}/remote.git" rev-parse --verify -q refs/heads/savaf/x >/dev/null \
   || fail "el push a savaf/x no llegó al remoto: $(tool_result)"
 ! git -C "${TMP}/remote.git" rev-parse --verify -q refs/heads/main >/dev/null \
