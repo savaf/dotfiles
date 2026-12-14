@@ -170,8 +170,15 @@ Verificado con opencode 2.4.5 y un modelo de 9router:
   para quien lo copie a otro lado, y `scripts/test-opencode-config.sh` falla si difieren (se edita
   uno y se copia al otro) y el plugin, que opencode descubre solo en `plugins/` del directorio de config (listarlo en
   `plugins` falla: pide un directorio).
-- el agente `revisor` (revisar, investigar, resumir): niega `edit` y `write`.
-  `opencode --agent revisor`, o con `--argv '["opencode","--agent","revisor"]'`.
+- tres modos que reemplazan a `build` y `plan` (desactivados) y se cambian con Shift+Tab; arranca en
+  `manual-mode` (`default_agent`):
+  - `manual-mode`: pregunta antes de editar, escribir o ejecutar comandos (lectura y `ls`, `cat`, `git status/diff/log` pasan).
+  - `plan-mode`: solo lectura, devuelve el plan en el chat; niega `edit` y `subagent`. Reemplaza a `revisor`.
+  - `auto-mode`: permite todo. Cada modo termina con las reglas globales, y como gana la última regla que
+    coincide, un `allow` del modo no puede anular un `deny` global; `scripts/test-opencode-config.sh` lo comprueba.
+  `opencode --agent plan-mode`, o con `--argv '["opencode","--agent","plan-mode"]'`. Sin clasificador de
+  riesgo: solo reglas fijas y el plugin `guardrails` (`--auto` no los salta).
+- Es el paquete Stow `opencode`: en otra máquina basta el bootstrap (`stow`) y reiniciar opencode.
 
 Abrir un agente en un worktree desde herdr-app, sin lanzador:
 `herdr-app do space.new --name <repo>-<slug> --folder <worktree> --argv '["opencode","--standalone","--prompt"]' --task "…"`.

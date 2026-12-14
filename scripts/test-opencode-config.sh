@@ -23,9 +23,31 @@ if grep -Eq 'sk-[A-Za-z0-9_-]{10,}|Bearer [A-Za-z0-9]|eyJ[A-Za-z0-9_-]{20,}' "${
 # el plugin se autodescubre desde plugins/ del directorio de config
 [[ -f "${DIR}/plugins/guardrails.js" ]] || fail "falta plugins/guardrails.js"
 
-# el agente de solo lectura niega editar y escribir
-jq -e '.agents.revisor.permissions | (map(select(.action=="edit" and .effect=="deny")) | length > 0)
-  and (map(select(.action=="write" and .effect=="deny")) | length > 0)
-  and (map(select(.effect=="allow")) | length == 0)' "${CFG}" >/dev/null || fail "revisor no es de solo lectura"
+# modos: manual, plan y auto reemplazan a build y plan; arranca en manual
+[[ "$(jq -r .default_agent "${CFG}")" == manual-mode ]] || fail "default_agent no es manual-mode"
+jq -e '.agents.build.disabled == true and .agents.plan.disabled == true' "${CFG}" >/dev/null || fail "build y plan siguen activos"
+jq -e '.agents | has("revisor") | not' "${CFG}" >/dev/null || fail "revisor sigue definido (lo reemplaza plan-mode)"
+
+# cada modo termina con las reglas globales: gana la última, así que un allow del modo no anula un deny global
+N_GLOBAL="$(jq '.permissions | length' "${CFG}")"
+for m in manual-mode plan-mode auto-mode; do
+  [[ "$(jq -c --arg m "${m}" --argjson n "${N_GLOBAL}" '.agents[$m].permissions[-$n:]' "${CFG}")" == "$(jq -c .permissions "${CFG}")" ]] \
+    || fail "${m} no termina con las reglas globales"
+done
+
+# efecto de cada modo sobre una acción: gana la última regla que coincide (comodín solo al final)
+eff() { # $1 modo, $2 acción, $3 recurso
+  jq -r --arg m "$1" --arg a "$2" --arg r "$3" '[.agents[$m].permissions[]
+    | select((.action == $a or .action == "*")
+      and (.resource as $g | $r | test("^" + ($g | gsub("(?<c>[.+?^${}()|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*")) + "$")))] | last | .effect' "${CFG}"
+}
+check() { [[ "$(eff "$1" "$2" "$3")" == "$4" ]] || fail "$1 $2 '$3': $(eff "$1" "$2" "$3"), esperado $4"; }
+check manual-mode edit src/a.ts ask;  check manual-mode shell "npm test" ask;  check manual-mode read src/a.ts allow
+check plan-mode edit src/a.ts deny;   check plan-mode shell "git status -s" allow;  check plan-mode shell "npm test" ask
+check auto-mode edit src/a.ts allow;  check auto-mode shell "npm test" allow
+for m in manual-mode plan-mode auto-mode; do
+  check "${m}" read /x/.env deny;  check "${m}" shell "git push origin main" deny
+  check "${m}" shell "git push origin otra" ask;  check "${m}" shell "rm -rf x" deny;  check "${m}" shell "gh pr merge 1" deny
+done
 
 echo "OK: test-opencode-config"

@@ -201,22 +201,646 @@
     }
   ],
   "agents": {
-    "revisor": {
-      "description": "Revisa, investiga y resume sin editar ni escribir",
+    "manual-mode": {
+      "description": "Pregunta antes de editar, escribir o ejecutar comandos",
       "mode": "primary",
-      "system": "Eres un agente de solo lectura: revisa, investiga y resume. Nunca edites ni escribas archivos.",
       "permissions": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "ls *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "cat *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git status *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git * push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git push origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -u origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --set-upstream origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *:*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *+*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--all*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--mirror*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr create *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr merge *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -rf *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -fr *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -r *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.ssh/id_*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/credentials*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pem",
+          "effect": "deny"
+        }
+      ]
+    },
+    "plan-mode": {
+      "description": "Solo lectura: investiga y propone un plan en el chat",
+      "mode": "primary",
+      "system": "Eres un agente de planificación de solo lectura: investiga el código y propón un plan en el chat. Nunca edites ni escribas archivos, ni siquiera un archivo de plan.",
+      "permissions": [
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
         {
           "action": "edit",
           "resource": "*",
           "effect": "deny"
         },
         {
-          "action": "write",
+          "action": "shell",
           "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "ls *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "cat *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git status *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "websearch",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git * push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git push origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -u origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --set-upstream origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *:*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *+*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--all*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--mirror*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr create *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr merge *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -rf *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -fr *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -r *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.ssh/id_*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/credentials*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pem",
           "effect": "deny"
         }
       ]
+    },
+    "auto-mode": {
+      "description": "Ejecuta sin preguntar; solo bloquean las reglas globales y guardrails",
+      "mode": "primary",
+      "permissions": [
+        {
+          "action": "*",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git * push *",
+          "effect": "ask"
+        },
+        {
+          "action": "shell",
+          "resource": "git push origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -u origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --set-upstream origin savaf/*",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *:*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *+*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * -f *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * --force *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--all*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push *--mirror*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * main *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "git push * master *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr create *",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "gh pr merge *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -rf *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -fr *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "rm -r *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.ssh/id_*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/.npmrc",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*/credentials*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*/.ssh/*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "*.pem",
+          "effect": "deny"
+        }
+      ]
+    },
+    "build": {
+      "disabled": true
+    },
+    "plan": {
+      "disabled": true
     }
-  }
+  },
+  "default_agent": "manual-mode"
 }
