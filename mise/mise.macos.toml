@@ -12,7 +12,6 @@ adopt = true # an app that is already there stays as it is, with the permissions
 [bootstrap.settings.macos.dock]
 autohide = true
 autohide_delay = 0
-largesize = 64
 show_recents = false
 
 [bootstrap.settings.macos.finder]

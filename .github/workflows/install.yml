@@ -6,7 +6,13 @@ on:
     - cron: "17 9 * * 1"
   workflow_dispatch:
   push:
-    paths: [install.sh, "mise/**", .github/workflows/install.yml]
+    paths:
+      - install.sh
+      - mise/**
+      - config/shell/macos.zsh
+      - config/git/without-omarchy
+      - config/nvim/**
+      - .github/workflows/install.yml
 
 permissions:
   contents: read
@@ -54,10 +60,11 @@ jobs:
       - name: An app that was already there
         run: |
           brew install --cask rectangle
+          rm -r "$(brew --prefix)/Caskroom/rectangle" # as if installed by hand: mise leaves alone what is of Homebrew
           stat -f %i /Applications/Rectangle.app > "$RUNNER_TEMP/rectangle"
 
       - name: Install
-        run: DOTFILES_REPO="file://$PWD" /bin/bash install.sh --yes macbook
+        run: DOTFILES_REPO="file://$PWD" /bin/bash install.sh --yes valentina
       - name: Install again
         run: /bin/bash ~/Projects/dotfiles/install.sh --yes
 
@@ -68,8 +75,8 @@ jobs:
       - name: nvim loads its plugins
         run: |
           env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic \
-            'nvim --headless "+lua if not vim.g.autoformat then vim.cmd.cquit() end" +qa'
+            'nvim --headless "+lua if vim.g.lazyvim_check_order ~= false or #require([[lazy.core.config]]).spec.notifs > 0 then vim.cmd.cquit() end" +qa'
       - name: The checks of a commit
         run: |
           cd ~/Projects/dotfiles
-          env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic 'bin/check && bin/loads'
+          env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic 'bin/check && bin/loads --all'

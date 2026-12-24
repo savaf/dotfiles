@@ -13,8 +13,7 @@ autoload -Uz compinit && compinit
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # without looking at capitals
 zstyle ':completion:*' menu select
 
-bindkey -e
-bindkey '^[[1;5C' forward-word '^[[1;5D' backward-word # Ctrl and the arrows
+bindkey -e # not the keys of vi, which zsh takes from EDITOR
 
 source ~/.config/dotfiles/shell/aliases.sh
 alias ls='ls -G' ll='ls -lhG' la='ls -lahG'

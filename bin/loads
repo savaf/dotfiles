@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Stops a commit when a program cannot load its configuration. Reads what is staged, over the defaults of Omarchy.
 # A program that is not installed here is skipped.
+#
+#   loads          what the commit changes
+#   loads --all    everything
 set -euo pipefail
 
 staged=$(mktemp -d)
@@ -9,10 +12,13 @@ git checkout-index -a --prefix="$staged/repo/"
 config=$staged/repo/config
 
 fail() { echo "loads: $1:"$'\n'"$(tail -5 <<< "$2")" >&2; exit 1; }
-changed() { [ -e "$config/$1" ] && ! git diff --cached --quiet -- "config/$1"; }
+all=${1:-}
+changed() { [ -e "$config/$1" ] && { [ "$all" = --all ] || ! git diff --cached --quiet -- "config/$1"; }; }
 
 if changed git; then
-  output=$(git config --file "$config/git/config" --list 2>&1 > /dev/null) || fail "git rejects config/git/config" "$output"
+  for file in "$config"/git/*; do
+    output=$(git config --file "$file" --list 2>&1 > /dev/null) || fail "git rejects config/git/${file##*/}" "$output"
+  done
 fi
 
 if changed ssh; then

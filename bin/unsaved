@@ -3,111 +3,156 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/bin/unsaved | bash
 #
-# It cannot know everything: browsers, apps and other users are not looked at.
+# When in doubt it says so: `!` would be lost, `?` look and decide.
+# Must run on the bash 3.2 that macOS ships.
 set -uo pipefail
 
 title() { printf '\n== %s\n' "$*"; }
 size() { du -sh -- "$1" 2> /dev/null | cut -f1; }
 short() { case $1 in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
-# Without optional locks, git status does not write in the repo.
-in_repo() { git --no-optional-locks -C "$repo" -c core.fsmonitor=false "$@" 2> /dev/null; }
 some() { # prints the first lines it reads, and how many are left
   awk -v max="$1" 'NR <= max { print "      " $0 } END { if (NR > max) print "      ... and " NR - max " more" }'
 }
+item() { printf '  %s  %6s  %s\n' "$1" "$(size "$2")" "$(short "$2")"; }
+
+# Everything in HOME, except what programs download and make again.
+search() {
+  find "$HOME" \( -name node_modules -o -path "$HOME/.cache" -o -path "$HOME/.npm" -o -path "$HOME/.cargo/registry" \
+    -o -path "$HOME/.local/state" -o -path "$HOME/.local/share/nvim" -o -path "$HOME/.local/share/mise" \
+    -o -path "$HOME/.local/share/Trash" -o -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o "$@"
+}
+
+closed() {
+  local folders
+  # A folder that macOS or its owner closes would look empty in all the rest.
+  folders=$(search -type d -print 2>&1 > /dev/null | grep -v 'No such file')
+  [ -n "$folders" ] || return 0
+  title "It could not look in here"
+  echo "  !  On macOS, allow your terminal in Privacy & Security > Full Disk Access, and run this again."
+  some 10 <<< "$folders"
+}
+
+# Without optional locks, git does not write in the repo.
+in_repo() { git --no-optional-locks -C "$repo" -c core.fsmonitor=false "$@" 2> /dev/null; }
 
 # Ignored by git, and made again by a program.
-rebuilt='(^|/)(node_modules|dist|build|out|target|coverage|vendor|\.next|\.nuxt|\.output|\.turbo|\.cache|\.venv|venv|__pycache__|\.pnpm-store|\.DS_Store|[^/]*\.(log|pyc|tsbuildinfo))/?$'
+rebuilt='(^|/)(node_modules|\.next|\.nuxt|\.output|\.turbo|\.cache|\.venv|venv|__pycache__|\.pnpm-store|\.DS_Store|[^/]*\.(pyc|tsbuildinfo))/?$'
 
 repos() {
   title "Git repos with something that is only here"
-  local repo dirty stashes commits ignored clean=0
+  local repo remotes commits dirty hidden stashes ignored clean=0
   while IFS= read -r -d '' repo; do
-    repo=${repo%/.git}
-    in_repo rev-parse --git-dir > /dev/null || { printf '  ?  %s: git cannot read it\n' "$(short "$repo")"; continue; }
-    dirty=$(in_repo status --porcelain)
+    case $repo in */.git) repo=${repo%/.git} ;; */HEAD) repo=${repo%/HEAD} ;; esac
+    if ! in_repo rev-parse --git-dir > /dev/null; then
+      printf '\n  %s\n    !  git cannot read it\n' "$(short "$repo")"
+      continue
+    fi
+    remotes=$(in_repo remote -v)
+    commits=$(in_repo log --format='%h %s' --exclude=refs/stash --all --not --remotes) || commits="git log fails here"
     stashes=$(in_repo stash list)
-    commits=$(in_repo log --format='%h %s' HEAD --branches --tags --not --remotes)
-    ignored=$(in_repo ls-files --others --ignored --exclude-standard --directory | grep -vE "$rebuilt")
-    if [ -z "$dirty$stashes$commits$ignored" ] && [ -n "$(in_repo remote)" ]; then
+    dirty='' hidden='' ignored=''
+    if [ "$(in_repo rev-parse --is-bare-repository)" != true ]; then
+      dirty=$(in_repo status --porcelain --untracked-files=normal) || dirty="git status fails here"
+      hidden=$(in_repo ls-files -v | grep '^[a-zS]')
+      ignored=$(in_repo ls-files --others --ignored --exclude-standard --directory | grep -vE "$rebuilt")
+    fi
+    # A remote that is a folder is erased with the computer.
+    local elsewhere; elsewhere=$(awk '$2 !~ /^(\/|\.|~|file:)/' <<< "$remotes")
+    if [ -n "$elsewhere" ] && [ -z "$commits$stashes$dirty$hidden$ignored" ]; then
       clean=$((clean + 1))
       continue
     fi
     printf '\n  %s\n' "$(short "$repo")"
-    [ -n "$(in_repo remote)" ] || echo "    !  it has no remote: the whole repo is only here"
+    [ -n "$elsewhere" ] || echo "    !  it has no remote outside this computer: the whole repo is only here"
     [ -z "$commits" ] || { echo "    !  commits not pushed:"; some 5 <<< "$commits"; }
     [ -z "$dirty" ] || { echo "    !  changes not committed:"; some 5 <<< "$dirty"; }
     [ -z "$stashes" ] || { echo "    !  stashes:"; some 5 <<< "$stashes"; }
-    [ -z "$ignored" ] || { echo "    ?  ignored by git, look if you need them:"; some 8 <<< "$ignored"; }
-  done < <(find "$HOME" \( -name node_modules -o -path "$HOME/.cache" -o -path "$HOME/.local/share" -o -path "$HOME/.local/state" \
-    -o -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -name .git -print0 2> /dev/null)
+    [ -z "$hidden" ] || { echo "    !  files whose changes git was told not to show:"; some 5 <<< "$hidden"; }
+    [ -z "$ignored" ] || { echo "    ?  ignored by git:"; some 8 <<< "$ignored"; }
+  done < <(
+    search -name .git -print0 2> /dev/null
+    # Repos without a working copy have no .git, but always these.
+    search -name HEAD -type f ! -path '*/.git/*' -exec sh -c 'test -d "${1%/*}/objects" && test -d "${1%/*}/refs"' _ {} \; -print0 2> /dev/null
+  )
   printf '\n  %s more with everything pushed, as far as this computer knows.\n' "$clean"
 }
 
 keys() {
-  title "Private keys"
-  local file found=0
+  title "Keys"
+  local file kind found=0
+  for file in "$HOME"/.ssh/*; do
+    [ -f "$file" ] || continue
+    case ${file##*/} in *.pub | known_hosts* | authorized_keys* | allowed_signers | config*) continue ;; esac
+    found=1
+    kind=$(ssh-keygen -lf "$file" 2> /dev/null < /dev/null | cut -d' ' -f2-)
+    printf '  !  %s  %s\n' "$(short "$file")" "${kind:-unknown}"
+  done
+  # Their names are fingerprints. Asking gpg would write in the folder.
+  for file in "$HOME"/.gnupg/private-keys-v1.d/*; do
+    [ -f "$file" ] || continue
+    found=1
+    printf '  !  a GPG key: %s\n' "$(short "$file")"
+  done
   while IFS= read -r file; do
     found=1
-    printf '  !  %s  %s\n' "$(short "$file")" "$(ssh-keygen -lf "$file" 2> /dev/null | cut -d' ' -f2-)"
-  done < <(grep -rlE -- '-----BEGIN [A-Z ]*PRIVATE KEY' "$HOME/.ssh" 2> /dev/null)
-  if command -v gpg > /dev/null && [ -d "$HOME/.gnupg" ]; then
-    while IFS= read -r file; do
-      found=1
-      printf '  !  GPG: %s\n' "$file"
-    done < <(gpg --homedir "$HOME/.gnupg" --no-auto-check-trustdb --list-secret-keys --with-colons 2> /dev/null | awk -F: '$1 == "uid" { print $10 }')
-  fi
-  [ $found = 1 ] || echo "  None."
+    printf '  ?  %s\n' "$(short "$file")"
+  done < <(search \( -name .ssh -o -name .gnupg \) -prune -o -type f \( -iname 'id_*' -o -iname '*.pem' -o -iname '*.key' \
+    -o -iname '*.ppk' -o -iname '*.p12' -o -iname '*.pfx' -o -iname '*.kdbx' \) ! -name '*.pub' -print 2> /dev/null)
+  [ $found = 1 ] || echo "  None in ~/.ssh or ~/.gnupg, nor by its name anywhere else."
 }
 
-files() {
-  title "Your folders and files, outside git"
-  local path name
-  for path in "$HOME"/*; do
-    [ -e "$path" ] && [ ! -L "$path" ] || continue
-    [ "$path" != "$HOME/Library" ] || continue # the data of the apps of macOS
-    if [ -d "$path" ]; then
-      [ ! -e "$path/.git" ] && [ -n "$(find "$path" -type f -print 2> /dev/null | head -1)" ] || continue
-      # A folder of repos: show only what is loose in it.
-      if [ -n "$(find "$path" -maxdepth 3 -name .git -print 2> /dev/null | head -1)" ]; then
-        find "$path" -mindepth 1 -maxdepth 1 ! -exec test -e '{}/.git' \; -print 2> /dev/null | while IFS= read -r name; do
-          printf '  ?  %6s  %s\n' "$(size "$name")" "$(short "$name")"
-        done
-        continue
-      fi
-    fi
-    printf '  ?  %6s  %s\n' "$(size "$path")" "$(short "$path")"
-  done
-}
-
-settings() {
-  title "Settings and data of programs that may be only here"
+# What is in a folder and is not a repo.
+loose() {
   local path
-  for path in .ssh/config .ssh/config.local .config/git/local .config/dotfiles/private-words.txt .netrc .npmrc .pgpass \
-    .aws .azure .kube .config/gcloud .config/rclone .config/op .docker/config.json .local/share/keyrings \
-    .claude .codex .agents .config/opencode .local/share/opencode .config/obsidian .thunderbird .local/share/fonts \
-    .local/bin .local/share/applications .config/systemd/user; do
-    [ -L "$HOME/$path" ] || [ ! -e "$HOME/$path" ] || printf '  ?  %6s  ~/%s\n' "$(size "$HOME/$path")" "$path"
-  done
-  if command -v crontab > /dev/null && [ -n "$(crontab -l 2> /dev/null | grep -v '^#')" ]; then
-    echo "  ?  scheduled jobs, in crontab -l"
-  fi
-  if command -v docker > /dev/null; then
-    local volumes
-    if volumes=$(docker volume ls -q 2> /dev/null); then
-      [ -z "$volumes" ] || { echo "  ?  Docker volumes, such as databases:"; some 10 <<< "$volumes"; }
-    else
-      echo "  ?  Docker volumes, such as databases: look with sudo docker volume ls"
+  for path in "$1"/* "$1"/.[!.]*; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    case $path in "$HOME"/.* | */.DS_Store) continue ;; esac # the hidden ones of HOME have their own list
+    [ "$path" != "$HOME/Library" ] || continue
+    [ ! -e "$path/.git" ] || continue
+    if [ -L "$path" ]; then
+      case $(readlink "$path") in "$HOME"/* | [!/]*) ;; *) printf '  ?  a link to %s: %s\n' "$(readlink "$path")" "$(short "$path")" ;; esac
+    elif [ -d "$path" ] && [ -n "$(find "$path" -maxdepth 3 -name .git -print 2> /dev/null | head -1)" ]; then
+      loose "$path" # a folder of repos
+    elif [ ! -d "$path" ] || [ -n "$(find "$path" ! -type d -print 2> /dev/null | head -1)" ]; then
+      item '?' "$path"
     fi
-  fi
+  done
+}
+
+hidden() {
+  title "Hidden files and folders: settings and data of programs"
+  local path
+  for path in "$HOME"/.[!.]*; do
+    [ -e "$path" ] && [ ! -L "$path" ] && [ ! -S "$path" ] || continue
+    case ${path##*/} in .cache | .npm | .Trash | .DS_Store | .config | .local | .ssh | .gnupg) continue ;; esac
+    item '?' "$path"
+  done
+  printf '\n  And in these folders, by name:\n'
+  for path in .config .local/share .local/bin; do
+    [ -d "$HOME/$path" ] || continue
+    printf '\n  ~/%s\n' "$path"
+    (cd "$HOME/$path" && find . -mindepth 1 -maxdepth 1 ! -type l -print) | sed 's|^\./||' | sort | tr '\n' ' ' | fold -s -w 100 | sed 's/^/      /'
+    echo
+  done
+}
+
+services() {
+  title "Data outside your home folder"
+  if [ -n "$(crontab -l 2> /dev/null | grep -v '^#')" ]; then echo "  ?  scheduled jobs: crontab -l"; fi
+  if command -v docker > /dev/null; then echo "  ?  Docker, databases included: sudo docker volume ls"; fi
+  echo "  ?  other disks and other users: not looked at"
 }
 
 main() {
   printf 'What is only on %s. ! would be lost; ? look and decide.\n' "$(uname -n)"
+  closed
   repos
   keys
-  files
-  settings
-  printf '\nNothing was changed. Browsers, apps and other users were not looked at.\n'
+  title "Your folders and files, outside git"
+  loose "$HOME"
+  hidden
+  services
+  printf '\nNothing was changed. Not listed: commits that no branch has, and what browsers and apps keep.\n'
 }
 
 main

@@ -4,13 +4,13 @@ The installer cannot sign in for you. Do this once on each computer, in this ord
 
 ## Before erasing a computer
 
-This lists what is only there: repos with something not pushed, private keys, and files outside git. It only reads.
+This lists what is only there: repos with something not pushed, keys, and files outside git. It only reads. `!` would be lost, and `?` is for you to decide.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/bin/unsaved | bash
 ```
 
-It does not look at browsers, apps or other users.
+It looks in your home folder, not at other disks or users, nor at what browsers and apps keep in their own way.
 
 ## A new Machine
 
@@ -26,7 +26,7 @@ Do this on a computer that is already set up, before installing the new one:
 
 ### 1. Install
 
-Run `omarchy update`, and restart if it asks: with old package lists, downloads fail. Then run the command in the [README](../README.md#install).
+If the Machine is new, do [the steps above](#a-new-machine) first. Run `omarchy update`, and restart if it asks: with old package lists, downloads fail. Then run the command in the [README](../README.md#install).
 
 ### 2. Bitwarden
 
@@ -42,7 +42,7 @@ Then, [On every system](#on-every-system).
 
 ### 1. Install
 
-Run the command in the [README](../README.md#install). It asks for the password of the Mac. On a new one, it first installs Apple's Command Line Tools, which take a while. When it ends, open a new terminal.
+If the Machine is new, do [the steps above](#a-new-machine) first: without its key, commits fail in every repo. Then run the command in the [README](../README.md#install). It asks for the password of the Mac. On a new one, it first installs Apple's Command Line Tools, which take a while. When it ends, open a new terminal.
 
 ### 2. Bitwarden
 
@@ -50,15 +50,15 @@ Open Bitwarden, sign in, and in its settings turn on **Enable SSH agent** and **
 
 ### 3. Rectangle and AltTab
 
-Open each one and accept what it asks for in **System Settings > Privacy & Security**: **Accessibility** for both, and **Screen Recording** for AltTab. Set both to open at login.
+Open each one and accept what it asks for in **System Settings > Privacy & Security**: **Accessibility** for both, and **Screen & System Audio Recording** for AltTab. Set both to open at login.
 
 Then, [On every system](#on-every-system).
 
 ### Updating
 
 ```bash
-~/Projects/dotfiles/install.sh   # what is new in this repo
 mise self-update
+~/Projects/dotfiles/install.sh   # what is new in this repo
 mise bootstrap --upgrade         # programs and tools
 ```
 

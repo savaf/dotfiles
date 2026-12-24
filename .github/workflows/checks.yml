@@ -30,7 +30,8 @@ jobs:
         run: |
           shellcheck -S warning install.sh bin/leaks bin/loads bin/test-install bin/unsaved .githooks/{pre-commit,commit-msg,pre-push}
           shellcheck -S warning -s bash config/shell/*.{sh,bash} config/omarchy/*.{sh,env}
-          for file in config/shell/{aliases.sh,macos.zsh}; do zsh -n "$file"; done
+      - name: Configuration loads
+        run: pacman -S --noconfirm --needed openssh && bin/loads --all
       - name: Installer
         run: |
           useradd --create-home tester # mise only asks for sudo when it is not root
