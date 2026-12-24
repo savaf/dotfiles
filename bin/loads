@@ -15,6 +15,16 @@ if changed git; then
   output=$(git config --file "$config/git/config" --list 2>&1 > /dev/null) || fail "git rejects config/git/config" "$output"
 fi
 
+if changed shell; then
+  for file in "$config"/shell/*.*sh; do
+    for shell in bash zsh; do
+      case $shell-$file in bash-*.zsh | zsh-*.bash | zsh-*/blesh.sh) continue ;; esac
+      command -v $shell > /dev/null || continue
+      output=$($shell -n "$file" 2>&1) || fail "$shell rejects config/shell/${file##*/}" "$output"
+    done
+  done
+fi
+
 omarchy=/etc/skel/.config/hypr # Omarchy's own files, which load ours
 if changed hypr && [ -d "$omarchy" ] && command -v Hyprland > /dev/null; then
   mkdir "$staged/.config"

@@ -2,7 +2,11 @@
 
 [tools]
 gitleaks = "latest" # used by bin/leaks
+# Every build of ble.sh has this same name, so `mise up` never sees a new one.
+"http:blesh" = { version = "nightly", url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz", strip_components = 1 }
 
 [dotfiles]
 "~/.config/hypr" = { source = "~/Projects/dotfiles/config/hypr", mode = "symlink-each" }
 "~/.config/omarchy/keyboard-layouts" = { source = "~/Projects/dotfiles/config/omarchy/keyboard-layouts" }
+"~/.config/dotfiles/shell" = { source = "~/Projects/dotfiles/config/shell" }
+"~/.bashrc/dotfiles" = { line = "source ~/.config/dotfiles/shell/omarchy.bash" }
