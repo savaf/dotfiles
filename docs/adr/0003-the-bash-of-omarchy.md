@@ -8,5 +8,5 @@ Omarchy comes with bash and its own aliases, prompt and functions. We keep them 
 
 ## Consequences
 
-- ble.sh is large and changes how bash reads the keyboard. It lives in one file, `config/shell/blesh.bash`, that can be deleted.
+- ble.sh is large and changes how bash reads the keyboard. It lives in one file, `config/shell/blesh.bash`, which says how to live without it.
 - macOS comes with zsh, so `config/shell/aliases.sh` must work in both shells.

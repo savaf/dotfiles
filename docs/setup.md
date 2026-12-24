@@ -2,23 +2,27 @@
 
 The installer cannot sign in for you. Do this once on each computer, in this order.
 
-## Omarchy
+## A new Machine
 
-### 1. Before the installer
-
-Run `omarchy update`, and restart if it asks. With old package lists, downloads fail.
-
-### 2. Bitwarden and the SSH key
-
-1. Open Bitwarden and sign in.
-2. In its settings, turn on **Enable SSH agent**, **Start automatically on login** and **Start to tray**.
-3. Restart the session, so that every program finds the agent.
-
-A new Machine also needs its own key:
+Do this on a computer that is already set up, before installing the new one:
 
 1. In Bitwarden, create an item of type **SSH key**.
 2. On GitHub, [add its public key](https://github.com/settings/ssh/new) twice: as **Authentication Key** and as **Signing Key**.
-3. In this repo, save the public key as `config/ssh/<machine>.pub`, add it to `config/ssh/allowed_signers`, and link it from the Machine's file as `mise/mise.andrea.toml` does.
+3. In this repo, save the public key as `config/ssh/<machine>.pub` and add it to `config/ssh/allowed_signers`.
+4. Create `mise/mise.<machine>.toml`. Its first line is `# Machine: ` and what it is, and it links the key, as `mise/mise.songbird.toml` does.
+5. Commit and push.
+
+## Omarchy
+
+### 1. Install
+
+Run `omarchy update`, and restart if it asks: with old package lists, downloads fail. Then run the command in the [README](../README.md#install).
+
+### 2. Bitwarden
+
+1. Open Bitwarden and sign in.
+2. In its settings, turn on **Enable SSH agent**, **Start automatically on login** and **Start to tray icon**.
+3. Restart the session, so that every program finds the agent.
 
 Check it with `ssh -T git@github.com`. Bitwarden must be unlocked to push and to commit.
 
@@ -28,7 +32,7 @@ Check it with `ssh -T git@github.com`. Bitwarden must be unlocked to push and to
 gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web
 ```
 
-`gh` does not see the keys in Bitwarden, and does not need them. Do not choose HTTPS: it would write to `~/.gitconfig`, which is a file of this repo.
+The key is already on GitHub, so there is none to choose. Do not choose HTTPS: it would write to `~/.gitconfig`, which is a file of this repo.
 
 ### 4. The list of private words
 

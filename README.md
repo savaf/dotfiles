@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/install.sh | ba
 
 It asks which Machine this is, shows everything it is going to do, and waits for a yes. Files it replaces or changes are saved first, in `~/.local/state/dotfiles/backups`. If something fails, fix it and run the same command again.
 
-- To only see the plan, end the command with `| bash -s -- --dry-run andrea`.
+- To only see the plan, end the command with `| bash -s -- --dry-run andrea`. It still gets mise and this repo, to read it.
 - What only a person can do, such as signing in, is in [docs/setup.md](docs/setup.md).
 - After that, `omarchy update` keeps everything up to date, this repo included.
 
@@ -34,9 +34,9 @@ docs/          the manual steps, and the decisions that are hard to reverse
 
 | To | Do this |
 |---|---|
-| Change a setting | Edit the file in `config/`. It is linked, so the program already sees it |
+| Change a setting | Edit the file in `config/`. It is linked, so the program already sees it. For VS Code, run `mise dot apply` too |
 | Install a program | Add it to `[bootstrap.packages]` or `[tools]` in `mise/`, then run `mise bootstrap` from your home folder |
 | Add a file | Put it in `config/<program>/` and give it a line in `mise/`. In `config/hypr` and `config/nvim/plugins` the line is not needed. Then, `mise dot apply` |
-| Add a computer | Create `mise/mise.<name>.toml`, starting with `# Machine: ` and what it is |
+| Add a computer | Follow [A new Machine](docs/setup.md#a-new-machine) |
 
 Only what differs from the system's defaults goes in, and nothing private does: each commit is checked for keys, for private words and for configuration that does not load. The words this repo uses are in [GLOSSARY.md](GLOSSARY.md).

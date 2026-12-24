@@ -1,6 +1,6 @@
 # One repo for three systems
 
-Omarchy, macOS and Windows share git, SSH, nvim and aliases, so they live in one repo. Each system has its own file in `mise/`, and no script asks which system it is on. The disorder of the previous repo came from scripts with branches per system, not from having a single repo.
+Omarchy, macOS and Windows share git, SSH, nvim and aliases, so they live in one repo. Each system has its own file in `mise/`, and no script asks which system it is on, except to get git on a new Mac. The disorder of the previous repo came from scripts with branches per system, not from having a single repo.
 
 ## Considered Options
 
