@@ -6,7 +6,7 @@ if [ -z "${BASH_EXECUTION_STRING-}${ZSH_EXECUTION_STRING-}" ]; then
 fi
 
 alias cat='bat -pp' # with colors and no pager
-alias tree='eza --tree --icons=auto'
+! command -v eza > /dev/null || alias tree='eza --tree --icons=auto' # not on macOS
 
 mkcd() { mkdir -p -- "$1" && builtin cd -- "$1"; }
 

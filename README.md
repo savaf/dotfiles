@@ -1,10 +1,10 @@
 # Dotfiles
 
-My computers, set up with one command. [Omarchy](https://omarchy.org) is the main system and the one that works today; macOS and Windows are on their way.
+My computers, set up with one command. [Omarchy](https://omarchy.org) is the main system. macOS installs too, tested on a computer of GitHub. Windows is on its way.
 
 ## Install
 
-On Omarchy, run `omarchy update` first, and restart if it asks. Then:
+On Omarchy, run `omarchy update` first, and restart if it asks. Then, there or on macOS:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/install.sh | bash
@@ -14,7 +14,7 @@ It asks which Machine this is, shows everything it is going to do, and waits for
 
 - To only see the plan, end the command with `| bash -s -- --dry-run andrea`. It still gets mise and this repo, to read it.
 - What only a person can do, such as signing in, is in [docs/setup.md](docs/setup.md).
-- After that, `omarchy update` keeps everything up to date, this repo included.
+- After that, `omarchy update` keeps everything up to date, this repo included. On macOS, see [Updating](docs/setup.md#updating).
 
 **Not me?** Do not install it as it is: it has my name, my keys and my screens. Take the pieces you like.
 

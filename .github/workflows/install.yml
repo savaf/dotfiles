@@ -46,3 +46,30 @@ jobs:
         run: sudo -u tester --set-home DOTFILES_REPO="file://$PWD" ./install.sh --yes andrea
       - name: Install again
         run: sudo -u tester --set-home /home/tester/Projects/dotfiles/install.sh --yes
+
+  macos:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+      - name: An app that was already there
+        run: |
+          brew install --cask rectangle
+          stat -f %i /Applications/Rectangle.app > "$RUNNER_TEMP/rectangle"
+
+      - name: Install
+        run: DOTFILES_REPO="file://$PWD" /bin/bash install.sh --yes macbook
+      - name: Install again
+        run: /bin/bash ~/Projects/dotfiles/install.sh --yes
+
+      - name: The app is still the same
+        run: test "$(stat -f %i /Applications/Rectangle.app)" = "$(cat "$RUNNER_TEMP/rectangle")"
+      - name: A new terminal finds everything
+        run: env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic 'whence -p nvim starship node && alias gst'
+      - name: nvim loads its plugins
+        run: |
+          env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic \
+            'nvim --headless "+lua if not vim.g.autoformat then vim.cmd.cquit() end" +qa'
+      - name: The checks of a commit
+        run: |
+          cd ~/Projects/dotfiles
+          env -i HOME="$HOME" TERM=xterm-256color PATH=/usr/bin:/bin:/usr/sbin:/sbin zsh -lic 'bin/check && bin/loads'

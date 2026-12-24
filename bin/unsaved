@@ -8,7 +8,7 @@ set -uo pipefail
 
 title() { printf '\n== %s\n' "$*"; }
 size() { du -sh -- "$1" 2> /dev/null | cut -f1; }
-short() { printf '%s' "${1/#"$HOME"/\~}"; }
+short() { case $1 in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 # Without optional locks, git status does not write in the repo.
 in_repo() { git --no-optional-locks -C "$repo" -c core.fsmonitor=false "$@" 2> /dev/null; }
 some() { # prints the first lines it reads, and how many are left
@@ -64,7 +64,7 @@ files() {
   local path name
   for path in "$HOME"/*; do
     [ -e "$path" ] && [ ! -L "$path" ] || continue
-    name=${path##*/}
+    [ "$path" != "$HOME/Library" ] || continue # the data of the apps of macOS
     if [ -d "$path" ]; then
       [ ! -e "$path/.git" ] && [ -n "$(find "$path" -type f -print 2> /dev/null | head -1)" ] || continue
       # A folder of repos: show only what is loose in it.

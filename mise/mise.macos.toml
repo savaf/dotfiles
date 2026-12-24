@@ -1,0 +1,55 @@
+# macOS: everything it gets beyond mise.toml. Unlike Omarchy, it ships none of this.
+
+[bootstrap.brew]
+adopt = true # an app that is already there stays as it is, with the permissions macOS gave it
+
+[bootstrap.packages]
+"brew-cask:bitwarden" = "latest"
+"brew-cask:visual-studio-code" = "latest"
+"brew-cask:rectangle" = "latest"
+"brew-cask:alt-tab" = "latest"
+
+[bootstrap.settings.macos.dock]
+autohide = true
+autohide_delay = 0
+largesize = 64
+show_recents = false
+
+[bootstrap.settings.macos.finder]
+preferred_view_style = "list"
+
+[bootstrap.settings.macos.defaults]
+"com.apple.dock" = { workspaces-auto-swoosh = false } # opening an app does not jump to another space
+"com.apple.finder" = { FXDefaultSearchScope = "SCcf" } # search in the current folder
+NSGlobalDomain = { AppleShowAllExtensions = true }
+"com.apple.screencapture" = { location = "{{ env.HOME }}/Pictures/Screenshots" }
+
+[bootstrap.hooks]
+# They read their settings when they start. Finder does it at the next login: restarting it closes its windows.
+post-defaults = "mkdir -p ~/Pictures/Screenshots; killall Dock SystemUIServer || true"
+
+[tools]
+bat = "latest"
+dua = "latest"
+fd = "latest"
+fzf = "latest"
+gh = "latest"
+jq = "latest"
+lazygit = "latest"
+neovim = "latest"
+node = "latest"
+ripgrep = "latest"
+starship = "latest"
+tealdeer = "latest"
+tree-sitter = "latest"
+zoxide = "latest"
+gitleaks = "latest" # used by bin/leaks
+python = "latest" # used by bin/check; the one of macOS is too old
+
+[dotfiles]
+"~/.zshrc" = { source = "~/Projects/dotfiles/config/shell/macos.zsh" }
+"~/.config/dotfiles/shell" = { source = "~/Projects/dotfiles/config/shell" }
+"~/.config/git/config" = { source = "~/Projects/dotfiles/config/git/without-omarchy" }
+"~/.config/nvim/init.lua" = { source = "~/Projects/dotfiles/config/nvim/init.lua" }
+"~/.config/nvim/lua/plugins" = { source = "~/Projects/dotfiles/config/nvim/plugins", mode = "symlink-each" }
+"~/Library/Application Support/Code/User/settings.json" = { source = "~/Projects/dotfiles/config/vscode/settings.json" }

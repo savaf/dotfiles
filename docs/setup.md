@@ -36,7 +36,35 @@ Run `omarchy update`, and restart if it asks: with old package lists, downloads 
 
 Check it with `ssh -T git@github.com`. Bitwarden must be unlocked to push and to commit.
 
-### 3. GitHub CLI
+Then, [On every system](#on-every-system).
+
+## macOS
+
+### 1. Install
+
+Run the command in the [README](../README.md#install). It asks for the password of the Mac. On a new one, it first installs Apple's Command Line Tools, which take a while. When it ends, open a new terminal.
+
+### 2. Bitwarden
+
+Open Bitwarden, sign in, and in its settings turn on **Enable SSH agent** and **Start automatically on login**. Check it with `ssh -T git@github.com`.
+
+### 3. Rectangle and AltTab
+
+Open each one and accept what it asks for in **System Settings > Privacy & Security**: **Accessibility** for both, and **Screen Recording** for AltTab. Set both to open at login.
+
+Then, [On every system](#on-every-system).
+
+### Updating
+
+```bash
+~/Projects/dotfiles/install.sh   # what is new in this repo
+mise self-update
+mise bootstrap --upgrade         # programs and tools
+```
+
+## On every system
+
+### GitHub CLI
 
 ```bash
 gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web
@@ -44,23 +72,28 @@ gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web
 
 The key is already on GitHub, so there is none to choose. Do not choose HTTPS: it would write to `~/.gitconfig`, which is a file of this repo.
 
-### 4. The list of private words
+### The list of private words
 
 To commit to this repo, write in `~/.config/dotfiles/private-words.txt` the words that must never be published, one per line: clients, employers, domains, servers. Without that file, commits stop.
 
-### 5. VS Code extensions
+### VS Code extensions
 
 Turn on **Settings Sync** with GitHub and choose only **Extensions**. The settings already come from this repo.
 
-### 6. nvim
+### nvim
 
 The first time it opens a file, it downloads the language servers, about 640 MB. Suggestions and formatting work once it finishes and you open it again.
 
-### 7. Optional, never in this repo
+### Optional, never in this repo
 
 - `~/.ssh/config.local`: your own servers.
-- `~/.config/git/local`: git settings of one computer, such as a work email.
+- `~/.config/git/local`: git settings of one computer, such as a work email for the repos of one folder:
 
-## macOS and Windows
+  ```ini
+  [includeIf "gitdir:~/Work/"]
+  	path = ~/.config/git/work
+  ```
+
+## Windows
 
 Not ready yet.
