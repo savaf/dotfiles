@@ -11,7 +11,7 @@
 [commit]
 	gpgSign = true
 [tag]
-	gpgSign = true
+	forceSignAnnotated = true
 # Clones through HTTPS need no key; pushes go through SSH.
 [url "git@github.com:"]
 	pushInsteadOf = https://github.com/

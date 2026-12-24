@@ -8,6 +8,9 @@ alias v='n' vim='n'
 
 shopt -s autocd globstar
 
+# The session already has it; a terminal opened through SSH or an old tmux does not.
+export SSH_AUTH_SOCK=${SSH_AUTH_SOCK:-$HOME/.bitwarden-ssh-agent.sock}
+
 # `**` and Tab opens fzf, as in `nvim **`.
 [[ -r /usr/share/fzf/completion.bash ]] && source /usr/share/fzf/completion.bash
 

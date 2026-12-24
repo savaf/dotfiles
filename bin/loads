@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stops a commit when a program cannot load its configuration. Reads what is staged, not what is on disk.
+# Stops a commit when a program cannot load its configuration. Reads what is staged, over the defaults of Omarchy.
 # A program that is not installed here is skipped.
 set -euo pipefail
 
@@ -29,25 +29,34 @@ if changed shell; then
   done
 fi
 
-omarchy=/etc/skel/.config/hypr # Omarchy's own files, which load ours
-if changed hypr && [ -d "$omarchy" ] && command -v Hyprland > /dev/null; then
-  mkdir "$staged/.config"
-  cp -r "$omarchy" "$staged/.config/"
+# Our files over Omarchy's own, which load them.
+skel=/etc/skel/.config
+mkdir "$staged/.config"
+export XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_CACHE_HOME=$staged/cache
+
+if changed hypr && [ -d $skel/hypr ] && command -v Hyprland > /dev/null; then
+  cp -r $skel/hypr "$staged/.config/"
   cp -r "$config/hypr/." "$staged/.config/hypr/"
-  output=$(HOME=$staged XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_RUNTIME_DIR=$staged \
-    Hyprland --verify-config 2>&1) || fail "Hyprland rejects config/hypr" "$output"
+  output=$(HOME=$staged XDG_RUNTIME_DIR=$staged Hyprland --verify-config 2>&1) ||
+    fail "Hyprland rejects config/hypr" "$output"
 fi
 
-if changed nvim && [ -d ~/.config/nvim ] && [ -d ~/.local/share/nvim/lazy ] && command -v nvim > /dev/null; then
-  mkdir -p "$staged/.config"
-  cp -r ~/.config/nvim "$staged/.config/"
-  find "$staged/.config/nvim" -type l -delete # what is on disk now, and the theme
+if changed nvim && [ -d $skel/nvim ] && [ -d ~/.local/share/nvim/lazy ] && command -v nvim > /dev/null; then
+  cp -r $skel/nvim "$staged/.config/"
+  find "$staged/.config/nvim" -type l -delete # the theme, a relative link
   cp -r "$config/nvim/plugins/." "$staged/.config/nvim/lua/plugins/"
-  # Plugins that are not here yet are not downloaded.
+
+  # A commit must not download anything: neither plugins nor, through Mason, language servers.
+  echo 'return { { "mason-org/mason.nvim", config = function() end } }' \
+    > "$staged/.config/nvim/lua/plugins/zz-no-downloads.lua"
   sed -i 's/install = {/install = { missing = false,/' "$staged/.config/nvim/lua/config/lazy.lua"
-  # nvim starts in spite of errors and only shows them, half a second later.
-  output=$(XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_CACHE_HOME=$staged/cache \
-    timeout 30 nvim --headless '+lua vim.wait(1000)' +qa 2>&1) || fail "nvim does not start" "$output"
+  grep -q 'missing = false' "$staged/.config/nvim/lua/config/lazy.lua" ||
+    fail "Omarchy changed lua/config/lazy.lua" "update how bin/loads turns off downloads"
+
+  # nvim starts in spite of errors and only shows them, half a second later. The options of a plugin
+  # are not read until it is used: this reads them all.
+  output=$(timeout 30 nvim --headless "+lua for _, plugin in pairs(require('lazy.core.config').plugins) do
+    require('lazy.core.plugin').values(plugin, 'opts') end" '+lua vim.wait(1000)' +qa 2>&1) || fail "nvim does not start" "$output"
   output=$(grep -vE '^(Error in command line:|Plugin .* is not installed)?\s*$' <<< "$output" || true)
-  [ -z "$output" ] || fail "nvim rejects config/nvim" "$(head -5 <<< "$output")"
+  [ -z "$output" ] || fail "nvim rejects config/nvim" "$(head -5 <<< "$output")" # the first lines say what failed
 fi
