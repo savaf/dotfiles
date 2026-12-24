@@ -1,3 +1,3 @@
-# Omarchy reads this file for the desktop layouts, and to leave AltGr to latam instead of dictation.
+# Omarchy reads this file for the desktop layouts, and to let AltGr type in latam: it only dictates when held alone.
 XKBLAYOUT=us,latam
 XKBVARIANT=,
