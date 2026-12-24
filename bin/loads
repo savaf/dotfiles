@@ -5,15 +5,21 @@ set -euo pipefail
 
 staged=$(mktemp -d)
 trap 'rm -rf "$staged"' EXIT
+git checkout-index -a --prefix="$staged/repo/"
+config=$staged/repo/config
 
-fail() { echo "loads: $*" >&2; exit 1; }
-changed() { ! git diff --cached --quiet -- "$1"; }
+fail() { echo "loads: $1:"$'\n'"$(tail -5 <<< "$2")" >&2; exit 1; }
+changed() { [ -e "$config/$1" ] && ! git diff --cached --quiet -- "config/$1"; }
 
-if changed config/hypr && command -v Hyprland > /dev/null; then
-  mkdir -p "$staged/.config"
-  cp -r /etc/skel/.config/hypr "$staged/.config/" # Omarchy's own files, which load ours
-  git checkout-index --prefix="$staged/repo/" -- $(git ls-files config/hypr)
-  cp "$staged"/repo/config/hypr/* "$staged/.config/hypr/"
+if changed git; then
+  output=$(git config --file "$config/git/config" --list 2>&1 > /dev/null) || fail "git rejects config/git/config" "$output"
+fi
+
+omarchy=/etc/skel/.config/hypr # Omarchy's own files, which load ours
+if changed hypr && [ -d "$omarchy" ] && command -v Hyprland > /dev/null; then
+  mkdir "$staged/.config"
+  cp -r "$omarchy" "$staged/.config/"
+  cp -r "$config/hypr/." "$staged/.config/hypr/"
   output=$(HOME=$staged XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_RUNTIME_DIR=$staged \
-    Hyprland --verify-config 2>&1) || fail "Hyprland rejects config/hypr:"$'\n'"$(tail -5 <<< "$output")"
+    Hyprland --verify-config 2>&1) || fail "Hyprland rejects config/hypr" "$output"
 fi

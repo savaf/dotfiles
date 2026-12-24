@@ -5,3 +5,4 @@ gitleaks = "latest" # used by bin/leaks
 
 [dotfiles]
 "~/.config/hypr" = { source = "~/Projects/dotfiles/config/hypr", mode = "symlink-each" }
+"~/.config/omarchy/keyboard-layouts" = { source = "~/Projects/dotfiles/config/omarchy/keyboard-layouts" }
