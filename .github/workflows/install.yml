@@ -27,6 +27,10 @@ defaults:
 
 jobs:
   omarchy:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [andrea, songbird]
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
@@ -44,7 +48,8 @@ jobs:
 
           # Omarchy's packages are behind Arch's, hence the second u. Its commands and defaults come without
           # the desktop they depend on.
-          pacman -Suu --noconfirm --needed git jq mise-bin sudo nvidia-utils # the driver, for andrea
+          pacman -Suu --noconfirm --needed git jq mise-bin sudo
+          [ ${{ matrix.machine }} != andrea ] || pacman -S --noconfirm nvidia-utils # Omarchy installs the driver
           pacman -Sdd --noconfirm omarchy omarchy-settings omarchy-nvim
 
           useradd --create-home tester
@@ -53,7 +58,7 @@ jobs:
       - run: git config --system --add safe.directory '*'
 
       - name: Install
-        run: sudo -u tester --set-home --preserve-env=GITHUB_TOKEN DOTFILES_REPO="file://$PWD" ./install.sh --yes andrea
+        run: sudo -u tester --set-home --preserve-env=GITHUB_TOKEN DOTFILES_REPO="file://$PWD" ./install.sh --yes ${{ matrix.machine }}
       - name: Install again
         run: sudo -u tester --set-home --preserve-env=GITHUB_TOKEN /home/tester/Projects/dotfiles/install.sh --yes
 

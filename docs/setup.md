@@ -36,6 +36,13 @@ If the Machine is new, do [the steps above](#a-new-machine) first. Run `omarchy 
 
 Check it with `ssh -T git@github.com`. Bitwarden must be unlocked to push and to commit.
 
+### 3. Check it
+
+- Caps Lock, `'`, `a` writes `á`, and `SUPER+SHIFT+ALT+K` changes the layout.
+- On a laptop, its own keyboard writes in LATAM and an external one in US.
+- With two screens, `SUPER+1` goes to the main one and `SUPER+2` to the other.
+- `hyprctl monitors | grep @` shows the highest refresh rate of each screen.
+
 Then, [On every system](#on-every-system).
 
 ## macOS
@@ -43,6 +50,12 @@ Then, [On every system](#on-every-system).
 ### 1. Install
 
 If the Machine is new, do [the steps above](#a-new-machine) first: without its key, commits fail in every repo. Then run the command in the [README](../README.md#install). It asks for the password of the Mac. On a new one, it first installs Apple's Command Line Tools, which take a while. When it ends, open a new terminal.
+
+On a computer of a company, look at the plan first, and stop if something there is not allowed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/install.sh | bash -s -- --dry-run valentina
+```
 
 ### 2. Bitwarden
 
@@ -74,7 +87,7 @@ The key is already on GitHub, so there is none to choose. Do not choose HTTPS: i
 
 ### The list of private words
 
-To commit to this repo, write in `~/.config/dotfiles/private-words.txt` the words that must never be published, one per line: clients, employers, domains, servers. Without that file, commits stop.
+To commit to this repo, write in `~/.config/dotfiles/private-words.txt` the words that must never be published, one per line: clients, employers, domains, servers. If another Machine has the list, copy it from there. Without that file, commits stop.
 
 ### VS Code extensions
 
