@@ -37,3 +37,17 @@ if changed hypr && [ -d "$omarchy" ] && command -v Hyprland > /dev/null; then
   output=$(HOME=$staged XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_RUNTIME_DIR=$staged \
     Hyprland --verify-config 2>&1) || fail "Hyprland rejects config/hypr" "$output"
 fi
+
+if changed nvim && [ -d ~/.config/nvim ] && [ -d ~/.local/share/nvim/lazy ] && command -v nvim > /dev/null; then
+  mkdir -p "$staged/.config"
+  cp -r ~/.config/nvim "$staged/.config/"
+  find "$staged/.config/nvim" -type l -delete # what is on disk now, and the theme
+  cp -r "$config/nvim/plugins/." "$staged/.config/nvim/lua/plugins/"
+  # Plugins that are not here yet are not downloaded.
+  sed -i 's/install = {/install = { missing = false,/' "$staged/.config/nvim/lua/config/lazy.lua"
+  # nvim starts in spite of errors and only shows them, half a second later.
+  output=$(XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_CACHE_HOME=$staged/cache \
+    timeout 30 nvim --headless '+lua vim.wait(1000)' +qa 2>&1) || fail "nvim does not start" "$output"
+  output=$(grep -vE '^(Error in command line:|Plugin .* is not installed)?\s*$' <<< "$output" || true)
+  [ -z "$output" ] || fail "nvim rejects config/nvim" "$(head -5 <<< "$output")"
+fi
