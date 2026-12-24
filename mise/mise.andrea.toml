@@ -1,4 +1,9 @@
 # Machine: desktop, RTX 3080, Omarchy
 
+[bootstrap.packages]
+"pacman:steam" = "latest"
+# Steam needs a 32-bit driver, and pacman would pick any.
+"pacman:lib32-nvidia-utils" = "latest"
+
 [dotfiles]
 "~/.ssh/github.pub" = { source = "~/Projects/dotfiles/config/ssh/andrea.pub" }

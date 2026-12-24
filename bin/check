@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Reports what `mise dot status` cannot see: mistakes in what is staged, and in how this Machine uses it."""
-import pathlib, re, subprocess, sys, tomllib
+import json, pathlib, re, subprocess, sys, tomllib
 
 REPO = "~/Projects/dotfiles/"
 SYSTEMS = {f"mise/mise{name}.toml" for name in ("", ".linux", ".macos", ".windows")}
@@ -39,6 +39,12 @@ for name in files:
 for file in files:
     if file.startswith("config/") and not {file, *map(str, pathlib.PurePath(file).parents)} & sources.keys():
         problems.append(f"no mise file deploys {file}")
+
+    if file.startswith("config/") and file.endswith(".json"):
+        try:
+            json.loads(git("show", f":{file}"))
+        except ValueError as error:
+            problems.append(f"{file}: not valid JSON: {error}")
 
 # This Machine, once the repo is installed on it.
 if (home / ".config/mise/conf.d/dotfiles").exists():
