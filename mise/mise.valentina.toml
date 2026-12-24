@@ -1,1 +1,4 @@
 # Machine: MacBook Pro, 16 inches, Intel, macOS
+
+[dotfiles]
+"~/.ssh/github.pub" = { source = "~/Projects/dotfiles/config/ssh/valentina.pub" }
