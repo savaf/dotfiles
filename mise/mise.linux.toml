@@ -2,3 +2,6 @@
 
 [tools]
 gitleaks = "latest" # used by bin/leaks
+
+[dotfiles]
+"~/.config/hypr" = { source = "~/Projects/dotfiles/config/hypr", mode = "symlink-each" }

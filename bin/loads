@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stops a commit when a program cannot load its configuration. Reads what is staged, not what is on disk.
+# A program that is not installed here is skipped.
+set -euo pipefail
+
+staged=$(mktemp -d)
+trap 'rm -rf "$staged"' EXIT
+
+fail() { echo "loads: $*" >&2; exit 1; }
+changed() { ! git diff --cached --quiet -- "$1"; }
+
+if changed config/hypr && command -v Hyprland > /dev/null; then
+  mkdir -p "$staged/.config"
+  cp -r /etc/skel/.config/hypr "$staged/.config/" # Omarchy's own files, which load ours
+  git checkout-index --prefix="$staged/repo/" -- $(git ls-files config/hypr)
+  cp "$staged"/repo/config/hypr/* "$staged/.config/hypr/"
+  output=$(HOME=$staged XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_RUNTIME_DIR=$staged \
+    Hyprland --verify-config 2>&1) || fail "Hyprland rejects config/hypr:"$'\n'"$(tail -5 <<< "$output")"
+fi

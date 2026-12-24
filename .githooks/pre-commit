@@ -1,2 +1,2 @@
 #!/bin/sh
-bin/check && bin/leaks staged
+bin/check && bin/loads && bin/leaks staged
