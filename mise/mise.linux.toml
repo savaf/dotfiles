@@ -22,6 +22,7 @@ gitleaks = "latest" # used by bin/leaks
 "~/.config/omarchy/keyboard-layouts" = { source = "~/Projects/dotfiles/config/omarchy/keyboard-layouts" }
 "~/.config/dotfiles/shell" = { source = "~/Projects/dotfiles/config/shell" }
 "~/.bashrc/dotfiles" = { line = "source ~/.config/dotfiles/shell/omarchy.bash" }
+"~/.config/omarchy/hooks/post-update.d/dotfiles.sh" = { source = "~/Projects/dotfiles/config/omarchy/post-update.sh" }
 "~/.config/uwsm/env.d/dotfiles" = { source = "~/Projects/dotfiles/config/omarchy/session.env" }
 "~/.config/nvim/lua/plugins" = { source = "~/Projects/dotfiles/config/nvim/plugins", mode = "symlink-each" }
 

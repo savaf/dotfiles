@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs install.sh in throwaway HOMEs, with what is staged in this repo and a sudo that installs nothing.
+# Runs install.sh, and what `omarchy update` does later, in throwaway HOMEs, with what is staged in this repo and a sudo that installs nothing.
 # Needs Omarchy and network. Usage: bin/test-install [case...]
 set -uo pipefail
 
@@ -153,7 +153,31 @@ case_failures() {
   ok "half an install.sh does nothing" eval 'untouched && [ ! -e "$repo" ]'
 }
 
-[ $# -gt 0 ] || set -- dry_run full machine failures
+case_update() {
+  new update; run "$source/install.sh" --yes andrea
+  ok "installed" installed
+  local blesh=$work/mise-data/installs/http-blesh/nightly/ble.sh
+
+  echo "-- update" > "$source/config/hypr/update.lua"
+  git -C "$source" add -A; git -C "$source" "${me[@]}" commit -qm update
+  touch -d 2000-01-01 "$blesh"; run /usr/bin/omarchy-hook post-update
+  ok "a commit made elsewhere is applied" test -L "$home/.config/hypr/update.lua"
+  ok "ble.sh is refreshed" test "$blesh" -nt "$source/install.sh"
+  ok "it has nothing to say" not said "dotfiles:"
+
+  rm "$home/.config/hypr/input.lua"; echo "-- from Omarchy" > "$home/.config/hypr/input.lua"; rm "$home/sudo.log"
+  before=$(state); run /usr/bin/omarchy-hook post-update
+  ok "a link replaced by Omarchy stops it, with its name" eval 'said "needs attention" && said ".config/hypr/input.lua"'
+  ok "and nothing changes" eval '[ "$before" = "$(state)" ] && [ ! -e "$home/sudo.log" ]'
+  ln -sf "$repo/config/hypr/input.lua" "$home/.config/hypr/input.lua"
+
+  git -C "$repo" remote set-url origin file:///nowhere
+  vars=(https_proxy=http://127.0.0.1:9); run /usr/bin/omarchy-hook post-update
+  ok "without network it ends, and says so" eval '[ $rc = 0 ] && said "not updated from GitHub" && said "ble.sh not updated"'
+  ok "and ble.sh is still there" test -s "$blesh"
+}
+
+[ $# -gt 0 ] || set -- dry_run full machine failures update
 for name; do echo "$name"; "case_$name"; done
 [ $failed = 0 ] || echo "test-install: some cases fail" >&2
 exit $failed
