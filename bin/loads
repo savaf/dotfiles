@@ -35,16 +35,16 @@ mkdir "$staged/.config"
 export XDG_CONFIG_HOME=$staged/.config XDG_STATE_HOME=$staged/state XDG_CACHE_HOME=$staged/cache
 
 if changed hypr && [ -d $skel/hypr ] && command -v Hyprland > /dev/null; then
-  cp -r $skel/hypr "$staged/.config/"
-  cp -r "$config/hypr/." "$staged/.config/hypr/"
+  cp -R $skel/hypr "$staged/.config/"
+  cp -R "$config/hypr/." "$staged/.config/hypr/"
   output=$(HOME=$staged XDG_RUNTIME_DIR=$staged Hyprland --verify-config 2>&1) ||
     fail "Hyprland rejects config/hypr" "$output"
 fi
 
 if changed nvim && [ -d $skel/nvim ] && [ -d ~/.local/share/nvim/lazy ] && command -v nvim > /dev/null; then
-  cp -r $skel/nvim "$staged/.config/"
+  cp -R $skel/nvim "$staged/.config/"
   find "$staged/.config/nvim" -type l -delete # the theme, a relative link
-  cp -r "$config/nvim/plugins/." "$staged/.config/nvim/lua/plugins/"
+  cp -R "$config/nvim/plugins/." "$staged/.config/nvim/lua/plugins/"
 
   # A commit must not download anything: neither plugins nor, through Mason, language servers.
   echo 'return { { "mason-org/mason.nvim", config = function() end } }' \

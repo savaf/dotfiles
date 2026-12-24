@@ -1,0 +1,42 @@
+# Dotfiles
+
+My computers, set up with one command. [Omarchy](https://omarchy.org) is the main system and the one that works today; macOS and Windows are on their way.
+
+## Install
+
+On Omarchy, run `omarchy update` first, and restart if it asks. Then:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/install.sh | bash
+```
+
+It asks which Machine this is, shows everything it is going to do, and waits for a yes. Files it replaces or changes are saved first, in `~/.local/state/dotfiles/backups`. If something fails, fix it and run the same command again.
+
+- To only see the plan, end the command with `| bash -s -- --dry-run andrea`.
+- What only a person can do, such as signing in, is in [docs/setup.md](docs/setup.md).
+- After that, `omarchy update` keeps everything up to date, this repo included.
+
+**Not me?** Do not install it as it is: it has my name, my keys and my screens. Take the pieces you like.
+
+## Where things are
+
+```
+install.sh     gets git, mise and this repo; mise does the rest
+mise/          what is installed and linked: for every system, for one, or for one Machine
+config/        the files themselves, one folder per program
+bin/           the checks that run on each commit, and the test of the installer
+docs/          the manual steps, and the decisions that are hard to reverse
+```
+
+[mise](https://mise.jdx.dev) reads `mise.toml` everywhere, then the file of the system (`mise.linux.toml`) and the one of the Machine (`mise.andrea.toml`).
+
+## Changing things
+
+| To | Do this |
+|---|---|
+| Change a setting | Edit the file in `config/`. It is linked, so the program already sees it |
+| Install a program | Add it to `[bootstrap.packages]` or `[tools]` in `mise/`, then run `mise bootstrap` from your home folder |
+| Add a file | Put it in `config/<program>/` and give it a line in `mise/`. In `config/hypr` and `config/nvim/plugins` the line is not needed. Then, `mise dot apply` |
+| Add a computer | Create `mise/mise.<name>.toml`, starting with `# Machine: ` and what it is |
+
+Only what differs from the system's defaults goes in, and nothing private does: each commit is checked for keys, for private words and for configuration that does not load. The words this repo uses are in [GLOSSARY.md](GLOSSARY.md).

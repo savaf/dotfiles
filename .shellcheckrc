@@ -1,0 +1,4 @@
+# ble.sh is not in this repo.
+disable=SC1090
+# bin/leaks splits on purpose, and mapfile does not exist in the bash of macOS.
+disable=SC2207

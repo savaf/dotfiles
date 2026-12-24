@@ -16,7 +16,7 @@ export SSH_AUTH_SOCK=${SSH_AUTH_SOCK:-$HOME/.bitwarden-ssh-agent.sock}
 
 # Esc Esc adds sudo to the line, or removes it. On an empty line it takes the last command.
 _dotfiles_sudo() {
-  [[ $READLINE_LINE ]] || READLINE_LINE=$(HISTTIMEFORMAT= history 1 | sed -E 's/^ *[0-9]+\*? +//')
+  [[ $READLINE_LINE ]] || READLINE_LINE=$(HISTTIMEFORMAT='' history 1 | sed -E 's/^ *[0-9]+\*? +//')
   if [[ $READLINE_LINE == "sudo "* ]]; then
     READLINE_LINE=${READLINE_LINE#sudo }
   else

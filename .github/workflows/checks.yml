@@ -1,0 +1,38 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    container: archlinux:latest # the closest to Omarchy; pacman has every tool
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python gitleaks shellcheck zsh mise sudo which
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the keys are searched in the whole history
+      - run: git config --global --add safe.directory "$PWD"
+
+      - name: Paths
+        run: bin/check
+      - name: Keys
+        run: gitleaks git --redact --no-banner
+      - name: Shell
+        run: |
+          shellcheck -S warning install.sh bin/leaks bin/loads bin/test-install .githooks/{pre-commit,commit-msg,pre-push}
+          shellcheck -S warning -s bash config/shell/*.{sh,bash} config/omarchy/*.{sh,env}
+          zsh -n config/shell/aliases.sh
+      - name: Installer
+        run: |
+          useradd --create-home tester # mise only asks for sudo when it is not root
+          git config --system --add safe.directory "$PWD"
+          sudo -u tester bin/test-install
