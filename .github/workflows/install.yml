@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+# Without it, GitHub limits the downloads of everyone who shares this computer's address.
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 defaults:
   run:
     shell: bash
@@ -49,9 +53,9 @@ jobs:
       - run: git config --system --add safe.directory '*'
 
       - name: Install
-        run: sudo -u tester --set-home DOTFILES_REPO="file://$PWD" ./install.sh --yes andrea
+        run: sudo -u tester --set-home --preserve-env=GITHUB_TOKEN DOTFILES_REPO="file://$PWD" ./install.sh --yes andrea
       - name: Install again
-        run: sudo -u tester --set-home /home/tester/Projects/dotfiles/install.sh --yes
+        run: sudo -u tester --set-home --preserve-env=GITHUB_TOKEN /home/tester/Projects/dotfiles/install.sh --yes
 
   macos:
     runs-on: macos-26-intel
