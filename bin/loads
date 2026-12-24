@@ -18,7 +18,7 @@ fi
 if changed shell; then
   for file in "$config"/shell/*.*sh; do
     for shell in bash zsh; do
-      case $shell-$file in bash-*.zsh | zsh-*.bash | zsh-*/blesh.sh) continue ;; esac
+      case $shell-$file in bash-*.zsh | zsh-*.bash) continue ;; esac
       command -v $shell > /dev/null || continue
       output=$($shell -n "$file" 2>&1) || fail "$shell rejects config/shell/${file##*/}" "$output"
     done

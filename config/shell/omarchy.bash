@@ -6,7 +6,7 @@ source "$dotfiles_shell/aliases.sh"
 alias l='ls' ll='ls' la='lsa'
 alias v='n' vim='n'
 
-shopt -s autocd globstar cdspell
+shopt -s autocd globstar
 
 # `**` and Tab opens fzf, as in `nvim **`.
 [[ -r /usr/share/fzf/completion.bash ]] && source /usr/share/fzf/completion.bash
@@ -25,5 +25,5 @@ bind -x '"\e\e": _dotfiles_sudo'
 bind 'set keyseq-timeout 50' # do not wait half a second for a third key
 
 # Terminals share their history at each prompt. ble.sh does it in its own way.
-source "$dotfiles_shell/blesh.sh" || PROMPT_COMMAND+=$'\nhistory -a; history -n'
+source "$dotfiles_shell/blesh.bash" || PROMPT_COMMAND+=$'\nhistory -a; history -c; history -r'
 unset dotfiles_shell

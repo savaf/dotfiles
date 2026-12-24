@@ -1,11 +1,14 @@
 # Aliases and functions for bash and zsh. No name here may exist in Omarchy: its names win.
 
-# Files. In scripts these keep their normal behavior.
-alias rm='rm -i' mv='mv -i' cp='cp -i'
-alias cat='bat -p'
+# Ask before overwriting or deleting. Not in `bash -ic "..."`, where an agent or a script cannot answer.
+if [ -z "${BASH_EXECUTION_STRING-}${ZSH_EXECUTION_STRING-}" ]; then
+  alias rm='rm -i' mv='mv -i' cp='cp -i'
+fi
+
+alias cat='bat -pp' # with colors and no pager
 alias tree='eza --tree --icons=auto'
 
-mkcd() { mkdir -p -- "$1" && builtin cd -- "$1" || return; }
+mkcd() { mkdir -p -- "$1" && builtin cd -- "$1"; }
 
 # Extracts any archive into the current folder, and keeps the original.
 extract() {
@@ -13,7 +16,7 @@ extract() {
   local file
   for file in "$@"; do
     case $file in
-      *.tar.* | *.tgz) bsdtar -xf "$file" ;;
+      *.tar.*) bsdtar -xf "$file" ;;
       *.gz) gzip -dk -- "$file" ;;
       *.bz2) bzip2 -dk -- "$file" ;;
       *.xz) xz -dk -- "$file" ;;
@@ -27,14 +30,14 @@ extract() {
 alias gst='git status' gaa='git add --all'
 alias gco='git checkout' gcb='git checkout -b'
 alias gl='git pull' gp='git push' push='git push origin'
-alias glog='git log --oneline --graph --decorate --all'
+alias glog='git lg'
 alias lzg='lazygit'
 
 # Switches to the main branch, whatever its name.
 gswm() {
   local branch
   for branch in main trunk master; do
-    if git show-ref -q --verify "refs/heads/$branch" || git show-ref -q --verify "refs/remotes/origin/$branch"; then
+    if git show-ref -q "refs/heads/$branch" "refs/remotes/origin/$branch"; then
       git switch "$branch"
       return
     fi
