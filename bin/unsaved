@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Lists what would be lost if this computer were erased. It only reads, and never shows what is inside a file.
+#
+#   curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/bin/unsaved | bash
+#
+# It cannot know everything: browsers, apps and other users are not looked at.
+set -uo pipefail
+
+title() { printf '\n== %s\n' "$*"; }
+size() { du -sh -- "$1" 2> /dev/null | cut -f1; }
+short() { printf '%s' "${1/#"$HOME"/\~}"; }
+# Without optional locks, git status does not write in the repo.
+in_repo() { git --no-optional-locks -C "$repo" -c core.fsmonitor=false "$@" 2> /dev/null; }
+some() { # prints the first lines it reads, and how many are left
+  awk -v max="$1" 'NR <= max { print "      " $0 } END { if (NR > max) print "      ... and " NR - max " more" }'
+}
+
+# Ignored by git, and made again by a program.
+rebuilt='(^|/)(node_modules|dist|build|out|target|coverage|vendor|\.next|\.nuxt|\.output|\.turbo|\.cache|\.venv|venv|__pycache__|\.pnpm-store|\.DS_Store|[^/]*\.(log|pyc|tsbuildinfo))/?$'
+
+repos() {
+  title "Git repos with something that is only here"
+  local repo dirty stashes commits ignored clean=0
+  while IFS= read -r -d '' repo; do
+    repo=${repo%/.git}
+    in_repo rev-parse --git-dir > /dev/null || { printf '  ?  %s: git cannot read it\n' "$(short "$repo")"; continue; }
+    dirty=$(in_repo status --porcelain)
+    stashes=$(in_repo stash list)
+    commits=$(in_repo log --format='%h %s' HEAD --branches --tags --not --remotes)
+    ignored=$(in_repo ls-files --others --ignored --exclude-standard --directory | grep -vE "$rebuilt")
+    if [ -z "$dirty$stashes$commits$ignored" ] && [ -n "$(in_repo remote)" ]; then
+      clean=$((clean + 1))
+      continue
+    fi
+    printf '\n  %s\n' "$(short "$repo")"
+    [ -n "$(in_repo remote)" ] || echo "    !  it has no remote: the whole repo is only here"
+    [ -z "$commits" ] || { echo "    !  commits not pushed:"; some 5 <<< "$commits"; }
+    [ -z "$dirty" ] || { echo "    !  changes not committed:"; some 5 <<< "$dirty"; }
+    [ -z "$stashes" ] || { echo "    !  stashes:"; some 5 <<< "$stashes"; }
+    [ -z "$ignored" ] || { echo "    ?  ignored by git, look if you need them:"; some 8 <<< "$ignored"; }
+  done < <(find "$HOME" \( -name node_modules -o -path "$HOME/.cache" -o -path "$HOME/.local/share" -o -path "$HOME/.local/state" \
+    -o -path "$HOME/Library" -o -path "$HOME/.Trash" \) -prune -o -name .git -print0 2> /dev/null)
+  printf '\n  %s more with everything pushed, as far as this computer knows.\n' "$clean"
+}
+
+keys() {
+  title "Private keys"
+  local file found=0
+  while IFS= read -r file; do
+    found=1
+    printf '  !  %s  %s\n' "$(short "$file")" "$(ssh-keygen -lf "$file" 2> /dev/null | cut -d' ' -f2-)"
+  done < <(grep -rlE -- '-----BEGIN [A-Z ]*PRIVATE KEY' "$HOME/.ssh" 2> /dev/null)
+  if command -v gpg > /dev/null && [ -d "$HOME/.gnupg" ]; then
+    while IFS= read -r file; do
+      found=1
+      printf '  !  GPG: %s\n' "$file"
+    done < <(gpg --homedir "$HOME/.gnupg" --no-auto-check-trustdb --list-secret-keys --with-colons 2> /dev/null | awk -F: '$1 == "uid" { print $10 }')
+  fi
+  [ $found = 1 ] || echo "  None."
+}
+
+files() {
+  title "Your folders and files, outside git"
+  local path name
+  for path in "$HOME"/*; do
+    [ -e "$path" ] && [ ! -L "$path" ] || continue
+    name=${path##*/}
+    if [ -d "$path" ]; then
+      [ ! -e "$path/.git" ] && [ -n "$(find "$path" -type f -print 2> /dev/null | head -1)" ] || continue
+      # A folder of repos: show only what is loose in it.
+      if [ -n "$(find "$path" -maxdepth 3 -name .git -print 2> /dev/null | head -1)" ]; then
+        find "$path" -mindepth 1 -maxdepth 1 ! -exec test -e '{}/.git' \; -print 2> /dev/null | while IFS= read -r name; do
+          printf '  ?  %6s  %s\n' "$(size "$name")" "$(short "$name")"
+        done
+        continue
+      fi
+    fi
+    printf '  ?  %6s  %s\n' "$(size "$path")" "$(short "$path")"
+  done
+}
+
+settings() {
+  title "Settings and data of programs that may be only here"
+  local path
+  for path in .ssh/config .ssh/config.local .config/git/local .config/dotfiles/private-words.txt .netrc .npmrc .pgpass \
+    .aws .azure .kube .config/gcloud .config/rclone .config/op .docker/config.json .local/share/keyrings \
+    .claude .codex .agents .config/opencode .local/share/opencode .config/obsidian .thunderbird .local/share/fonts \
+    .local/bin .local/share/applications .config/systemd/user; do
+    [ -L "$HOME/$path" ] || [ ! -e "$HOME/$path" ] || printf '  ?  %6s  ~/%s\n' "$(size "$HOME/$path")" "$path"
+  done
+  if command -v crontab > /dev/null && [ -n "$(crontab -l 2> /dev/null | grep -v '^#')" ]; then
+    echo "  ?  scheduled jobs, in crontab -l"
+  fi
+  if command -v docker > /dev/null; then
+    local volumes
+    if volumes=$(docker volume ls -q 2> /dev/null); then
+      [ -z "$volumes" ] || { echo "  ?  Docker volumes, such as databases:"; some 10 <<< "$volumes"; }
+    else
+      echo "  ?  Docker volumes, such as databases: look with sudo docker volume ls"
+    fi
+  fi
+}
+
+main() {
+  printf 'What is only on %s. ! would be lost; ? look and decide.\n' "$(uname -n)"
+  repos
+  keys
+  files
+  settings
+  printf '\nNothing was changed. Browsers, apps and other users were not looked at.\n'
+}
+
+main

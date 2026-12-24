@@ -2,6 +2,16 @@
 
 The installer cannot sign in for you. Do this once on each computer, in this order.
 
+## Before erasing a computer
+
+This lists what is only there: repos with something not pushed, private keys, and files outside git. It only reads.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/savaf/dotfiles/main/bin/unsaved | bash
+```
+
+It does not look at browsers, apps or other users.
+
 ## A new Machine
 
 Do this on a computer that is already set up, before installing the new one:

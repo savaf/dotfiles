@@ -24,7 +24,7 @@ It asks which Machine this is, shows everything it is going to do, and waits for
 install.sh     gets git, mise and this repo; mise does the rest
 mise/          what is installed and linked: for every system, for one, or for one Machine
 config/        the files themselves, one folder per program
-bin/           the checks that run on each commit, and the test of the installer
+bin/           the checks that run on each commit, the test of the installer, and what to save before erasing a computer
 docs/          the manual steps, and the decisions that are hard to reverse
 ```
 

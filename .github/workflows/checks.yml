@@ -28,7 +28,7 @@ jobs:
         run: gitleaks git --redact --no-banner
       - name: Shell
         run: |
-          shellcheck -S warning install.sh bin/leaks bin/loads bin/test-install .githooks/{pre-commit,commit-msg,pre-push}
+          shellcheck -S warning install.sh bin/leaks bin/loads bin/test-install bin/unsaved .githooks/{pre-commit,commit-msg,pre-push}
           shellcheck -S warning -s bash config/shell/*.{sh,bash} config/omarchy/*.{sh,env}
           zsh -n config/shell/aliases.sh
       - name: Installer
