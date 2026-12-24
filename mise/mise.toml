@@ -1,0 +1,6 @@
+# Shared: what every Machine gets, whatever its system.
+min_version = "2026.12.15"
+
+[dotfiles]
+"~/.config/mise/conf.d/dotfiles" = { source = "~/Projects/dotfiles/mise" }
+"~/.gitconfig" = { source = "~/Projects/dotfiles/config/git/config" }
