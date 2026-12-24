@@ -1,4 +1,4 @@
 # Omarchy: everything it gets beyond mise.toml. What Omarchy ships is not declared.
 
 [tools]
-gitleaks = "latest" # used by .githooks/pre-commit
+gitleaks = "latest" # used by bin/leaks

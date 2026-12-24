@@ -1,34 +1,57 @@
 #!/usr/bin/env bash
-# Stops a commit that would publish something private. This repo is public.
-# Usage: leaks staged | leaks message <file>
+# Stops anything private before it is published. This repo is public.
+#
+#   leaks staged          what is about to be committed
+#   leaks message <file>  a commit message
+#   leaks push            every commit being pushed that is not on GitHub yet. Git skips the commit hooks in
+#                         some merges, rebases and cherry-picks: this is the check that counts.
 set -euo pipefail
+export LC_ALL=C.UTF-8
+
+fail() { echo "leaks: $*" >&2; exit 1; }
 
 list=~/.config/dotfiles/private-words.txt
-words=$(grep -vE '^[[:space:]]*(#|$)' "$list" 2>/dev/null || true)
-if [ -z "$words" ]; then
-  echo "leaks: write your private words in $list, one per line. Without them nothing can be checked." >&2
-  exit 1
-fi
+text=$(mktemp)
+trap 'rm -f "$text" "$text.words"' EXIT
+# An editor may leave a byte order mark, Windows line endings or stray spaces, and the word would never match.
+sed -E $'s/^\xef\xbb\xbf//; s/^[[:space:]]+//; s/[[:space:]]+$//; /^(#|$)/d' "$list" > "$text.words" 2>/dev/null || true
+[ -s "$text.words" ] || fail "write your private words in $list, one per line. Without them nothing can be checked."
 
-# Prints the offending lines. Matches anywhere, ignoring case.
-search() {
-  if grep -aniF -f <(printf '%s\n' "$words"); then
-    echo "leaks: private word in $1" >&2
-    exit 1
-  fi
+# Reads text and stops if it has a private word or a key. $1 says where the text comes from.
+# Removing the NUL bytes makes UTF-16 and binary files searchable.
+scan() {
+  tr -d '\0' > "$text"
+  ! grep -aniF -f "$text.words" "$text" || fail "private word in $1"
+  mise exec gitleaks -- gitleaks stdin --redact --no-banner --log-level error --verbose < "$text" || fail "possible key in $1"
 }
 
+# Reads "Name <email>" lines.
+only_noreply() {
+  ! grep -vE '@users\.noreply\.github\.com>' || fail "the author and committer email must be the GitHub noreply address"
+}
+
+added() { grep -a '^+' | sed 's/^+//' || true; }
+diff_options=(--no-ext-diff --no-textconv --no-color --text -U0)
+
 case ${1:-} in
-  # commit.verbose adds the diff below a scissors line, removed lines included. It is not published.
-  message) sed '/^# -* >8 -*$/,$d' "$2" | search "the commit message" ;;
   staged)
-    case $(git var GIT_AUTHOR_IDENT) in
-      *"@users.noreply.github.com>"*) ;;
-      *) echo "leaks: the author email must be the GitHub noreply address" >&2; exit 1 ;;
-    esac
-    git diff --cached --name-only -z | tr '\0' '\n' | search "a file name"
-    { git diff --cached --no-ext-diff --no-textconv --no-color --text -U0 | grep -a '^+' || true; } | search "the changes"
-    mise exec gitleaks -- gitleaks git --staged --redact --no-banner --log-level error --verbose
+    { git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT; } | only_noreply
+    git diff --cached --name-only --diff-filter=d -z | tr '\0' '\n' | scan "a file name"
+    git diff --cached "${diff_options[@]}" | added | scan "the changes; see them with: git diff --cached"
     ;;
-  *) echo "usage: leaks staged | leaks message <file>" >&2; exit 2 ;;
+  message)
+    # Git adds comments and, below a scissors line, the whole diff. Neither is published.
+    sed '/^# -* >8 -*$/,$d; /^#/d' "$2" | scan "the commit message"
+    ;;
+  push)
+    # Git writes one line per branch or tag being pushed: local name, commit, remote name, commit.
+    new=($(awk '$2 !~ /^0+$/ { print $2 }'))
+    [ ${#new[@]} -gt 0 ] || exit 0 # only deleting
+    new+=(--not --remotes)
+    git log --format='%an <%ae>%n%cn <%ce>' "${new[@]}" | only_noreply
+    git log --format=%B "${new[@]}" | scan "a commit message"
+    git log --format= -m --name-only --diff-filter=d -z "${new[@]}" | tr '\0' '\n' | scan "a file name"
+    git log --format= -m -p "${diff_options[@]}" "${new[@]}" | added | scan "a commit; find it with: git log -p -S<word>"
+    ;;
+  *) fail "usage: leaks staged | leaks message <file> | leaks push" ;;
 esac

@@ -23,6 +23,6 @@
 # Turns on this repo's hooks. Git does not read hooks from a clone by itself.
 [includeIf "gitdir:~/Projects/dotfiles/"]
 	path = ~/Projects/dotfiles/.githooks/config
-# Settings of one computer, such as a work email. Never in this repo; optional.
+# Settings of one Machine, such as a work email. Never in this repo; optional.
 [include]
 	path = ~/.config/git/local

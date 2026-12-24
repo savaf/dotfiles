@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Reports what `mise dot status` cannot see. Reads what is staged, not what is on disk."""
-import pathlib, subprocess, sys, tomllib
+"""Reports what `mise dot status` cannot see: mistakes in what is staged, and in how this Machine uses it."""
+import pathlib, re, subprocess, sys, tomllib
 
 REPO = "~/Projects/dotfiles/"
+SYSTEMS = {f"mise/mise{name}.toml" for name in ("", ".linux", ".macos", ".windows")}
 root = pathlib.Path(__file__).resolve().parent.parent
-config = pathlib.Path.home() / ".config"
+home = pathlib.Path.home()
 problems, sources = [], {}
 
 
@@ -18,10 +19,15 @@ folders = {str(parent) for file in files for parent in pathlib.PurePath(file).pa
 for name in files:
     if not (name.startswith("mise/") and name.endswith(".toml")):
         continue
-    for target, entry in tomllib.loads(git("show", f":{name}")).get("dotfiles", {}).items():
-        if not isinstance(entry, dict) or "source" not in entry:
+    text = git("show", f":{name}")
+    if name not in SYSTEMS and not re.match(r"mise/mise\.[\w-]+\.toml$", name):
+        problems.append(f"{name}: mise does not read this name, only mise.toml and mise.<name>.toml")
+    elif name not in SYSTEMS and not text.startswith(("# Machine: ", "# Module: ")):
+        problems.append(f"{name}: not a known system. If it is a Machine or a module, start it with '# Machine: ' or '# Module: '")
+    for target, entry in tomllib.loads(text).get("dotfiles", {}).items():
+        source = entry.get("source") if isinstance(entry, dict) else entry
+        if source is None:
             continue
-        source = entry["source"]
         if not source.startswith(REPO):
             problems.append(f"{name}: {target}: write the full path, {REPO}...")
             continue
@@ -34,17 +40,17 @@ for file in files:
     if file.startswith("config/") and not {file, *map(str, pathlib.PurePath(file).parents)} & sources.keys():
         problems.append(f"no mise file deploys {file}")
 
-# This computer, once the repo is installed on it.
-if (config / "mise/conf.d/dotfiles").exists():
-    settings = [tomllib.loads(p.read_text()) for p in (config / "mise").glob("miserc*.toml")]
+# This Machine, once the repo is installed on it.
+if (home / ".config/mise/conf.d/dotfiles").exists():
+    settings = [tomllib.loads(p.read_text()) for p in (home / ".config/mise").glob("miserc*.toml")]
     if not any(s.get("auto_env") for s in settings):
         problems.append("auto_env is off in ~/.config/mise/miserc.local.toml: the file of this system is not read")
-    for env in {e for s in settings for e in s.get("env", [])}:
-        if f"mise/mise.{env}.toml" not in files:
-            problems.append(f"this computer uses {env}, but there is no mise/mise.{env}.toml")
-    for folder in (config.parent.glob("*"), config.rglob("*"), (config.parent / ".ssh").glob("*")):
+    for machine in {m for s in settings for m in s.get("env", [])}:
+        if f"mise/mise.{machine}.toml" not in files:
+            problems.append(f"this Machine is set to {machine}, but there is no mise/mise.{machine}.toml")
+    for folder in (home.glob("*"), (home / ".config").rglob("*"), (home / ".ssh").glob("*")):
         for path in folder:
-            if path.is_symlink() and not path.exists() and "Projects/dotfiles/" in str(path.readlink()):
+            if path.is_symlink() and not path.exists() and REPO.strip("~") in str(path.readlink()):
                 problems.append(f"broken link: {path}")
 
 for problem in problems:
