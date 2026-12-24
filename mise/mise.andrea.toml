@@ -2,7 +2,7 @@
 
 [bootstrap.packages]
 "pacman:steam" = "latest"
-# Steam needs a 32-bit driver, and pacman would pick any.
+# Steam needs a 32-bit driver. Without this, pacman takes the first one it finds.
 "pacman:lib32-nvidia-utils" = "latest"
 
 [dotfiles]

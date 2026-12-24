@@ -37,10 +37,11 @@ for name in files:
             problems.append(f"{name}: {target}: not in the repo: {source}")
 
 for file in files:
-    if file.startswith("config/") and not {file, *map(str, pathlib.PurePath(file).parents)} & sources.keys():
+    if not file.startswith("config/"):
+        continue
+    if not {file, *map(str, pathlib.PurePath(file).parents)} & sources.keys():
         problems.append(f"no mise file deploys {file}")
-
-    if file.startswith("config/") and file.endswith(".json"):
+    if file.endswith(".json"):
         try:
             json.loads(git("show", f":{file}"))
         except ValueError as error:

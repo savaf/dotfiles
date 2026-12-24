@@ -2,6 +2,7 @@
 # Runs install.sh, and what `omarchy update` does later, in throwaway HOMEs, with what is staged in this repo and a sudo that installs nothing.
 # Needs Omarchy and network. Usage: bin/test-install [case...]
 set -uo pipefail
+unset "${!GIT_@}" # inside a hook or a rebase, git would use the real repo
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d) || exit 1
@@ -39,15 +40,17 @@ done
 
 # --- helpers ---
 
-new() { # a HOME as Omarchy leaves it, with two files of the user that the repo replaces
+new() { # a HOME as Omarchy leaves it, with files of the user that the repo replaces or changes
   home=$work/home-$1; path=$work/bin:/usr/bin:/bin
   mkdir -p "$home/.config"
   cp /etc/skel/.bashrc "$home/"
   cp -r /etc/skel/.config/{git,hypr,nvim} "$home/.config/"
   echo "-- mine" > "$home/.config/hypr/input.lua"
   echo "# mine" > "$home/.gitconfig"
+  mkdir -m 700 "$home/.ssh"; echo "# mine: ssh" > "$home/.ssh/config"; chmod 600 "$home/.ssh/config"
+  mkdir -p "$home/.config/Code/User"; echo '{ "editor.fontSize": 99 } // mine' > "$home/.config/Code/User/settings.json"
   repo=$home/Projects/dotfiles
-  before=$(links)
+  untouched_links=$(links)
 }
 # Tools are downloaded once for every HOME.
 clean() { env -i PATH="$path" TERM=dumb LANG=C.UTF-8 HOME="$home" MISE_DATA_DIR="$work/mise-data" DOTFILES_REPO="${url:-file://$source}" "$@"; }
@@ -55,12 +58,13 @@ run() { (cd "$home" && clean "${vars[@]}" setsid -w bash "$@" < /dev/null) > "$w
 answer() { (cd "$home" && printf "$1" | clean setsid -w script -qec "bash $2" /dev/null) > "$work/log" 2>&1; rc=$?; }
 vars=()
 
+publish() { git -C "$source" add -A; git -C "$source" "${me[@]}" commit -q --allow-empty -m "$1"; } # a commit made elsewhere
 links() { find "$home" \( -path "$home/Projects" -o -path "$home/.local" \) -prune -o -type l -printf '%P %l\n' | sort; }
 state() { (cd "$home" && find . \( -path ./.local/state/mise -o -path ./.cache -o -path ./sudo.log -o -path ./Projects/dotfiles/.git \) -prune -o -printf '%p %l %s\n' | sort | md5sum); }
 backups() { grep -rlF -- "$1" "$home/.local/state/dotfiles/backups" 2> /dev/null | wc -l; }
 said() { grep -qF -- "$1" "$work/log"; }
 installed() { [ "$rc" = 0 ] && [ "$(readlink "$home/.gitconfig")" = "$repo/config/git/config" ] && [ -L "$home/.config/hypr/input.lua" ]; }
-untouched() { [ "$(links)" = "$before" ] && [ "$(cat "$home/.gitconfig")" = "# mine" ] && [ ! -e "$home/sudo.log" ]; }
+untouched() { [ "$(links)" = "$untouched_links" ] && [ "$(cat "$home/.gitconfig")" = "# mine" ] && [ ! -e "$home/sudo.log" ]; }
 
 failed=0
 ok() { # ok <what> <command...>
@@ -84,7 +88,9 @@ case_dry_run() {
 case_full() {
   new full; run -c "cat '$source/install.sh' | bash -s -- --yes andrea"
   ok "piped, as from curl, it installs" installed
-  ok "the replaced files are saved" eval '[ "$(backups "-- mine")" = 1 ] && [ "$(backups "# mine")" = 1 ]'
+  ok "the replaced files are saved" eval '[ "$(backups "-- mine")" = 1 ] && [ "$(backups "# mine")" = 2 ]'
+  ok "so are the ones where it sets keys" is "$(backups '"editor.fontSize": 99')" 1
+  ok "with their permissions" is "$(stat -c %a "$home"/.local/state/dotfiles/backups/*/.ssh/config)" 600
   ok "sudo only runs pacman" eval '[ -s "$home/sudo.log" ] && ! grep -qvE "^(-n )?pacman -S " "$home/sudo.log"'
   ok "Steam goes to andrea" grep -q " steam" "$home/sudo.log"
   ok "the Machine is remembered" grep -qx 'env = \["andrea"\]' "$home/.config/mise/miserc.local.toml"
@@ -93,12 +99,14 @@ case_full() {
   before=$(state); run "$repo/install.sh" --yes
   ok "a second run, without arguments, changes nothing" is "$before" "$(state)"
 
-  before=$(links); local folder
+  local folder links_before; links_before=$(links)
   for folder in "$home" "$repo" "$repo/mise"; do (cd "$folder" && clean mise dot apply --yes > /dev/null 2>&1); done
-  ok "the links stay, whatever folder mise runs from" is "$before" "$(links)"
+  ok "the links stay, whatever folder mise runs from" is "$links_before" "$(links)"
 
   echo "-- new" > "$source/config/hypr/extra.lua"
-  git -C "$source" add -A; git -C "$source" "${me[@]}" commit -qm new; run "$repo/install.sh" --yes
+  publish new; run "$repo/install.sh" --yes
+  sed 's/^main "\$@"/say "version 2"; &/' "$repo/install.sh" > "$source/install.sh"; publish "new installer"; run "$repo/install.sh" --yes
+  ok "it continues with the installer it just brought" said "version 2"
   ok "it brings and links what is new in the repo" test -L "$home/.config/hypr/extra.lua"
 
   rm "$home/.gitconfig"; echo "# from an app" > "$home/.gitconfig"; run "$repo/install.sh" --yes
@@ -108,7 +116,7 @@ case_full() {
   ok "uncommitted changes are kept" eval 'installed && said uncommitted && grep -q -- "-- wip" "$repo/config/hypr/input.lua"'
 
   git -C "$repo" "${me[@]}" commit -qam local
-  git -C "$source" "${me[@]}" commit -q --allow-empty -m remote; run "$repo/install.sh" --yes
+  publish remote; run "$repo/install.sh" --yes
   ok "commits that were not pushed are kept" eval 'installed && said "could not fast-forward" && [ "$(git -C "$repo" log -1 --format=%s)" = local ]'
 }
 
@@ -121,6 +129,10 @@ case_machine() {
   ok "nobody to confirm stops it" eval '[ $rc != 0 ] && said "add --yes" && untouched'
   new ask; answer 'songbird\ny\n' "$source/install.sh"
   ok "in a terminal it asks, and installs" eval 'installed && ! grep -q steam "$home/sudo.log"'
+  new piped; answer 'songbird\ny\n' "-c 'cat $source/install.sh | bash'"
+  ok "also piped, as from curl" installed
+  new modules; run "$source/install.sh" --yes "songbird, andrea"
+  ok "it remembers a module after a space" grep -qx 'env = \["songbird", "andrea"\]' "$home/.config/mise/miserc.local.toml"
   new no; answer 'andrea\nn\n' "$source/install.sh"
   ok "answering no changes nothing" eval '[ $rc = 0 ] && said "Nothing was changed" && untouched'
   new other-settings; mkdir "$home/.config/mise"; printf 'env = ["old"]\noffline = false\n' > "$home/.config/mise/miserc.local.toml"
@@ -159,9 +171,10 @@ case_update() {
   local blesh=$work/mise-data/installs/http-blesh/nightly/ble.sh
 
   echo "-- update" > "$source/config/hypr/update.lua"
-  git -C "$source" add -A; git -C "$source" "${me[@]}" commit -qm update
+  publish update; rm "$home/sudo.log"
   touch -d 2000-01-01 "$blesh"; run /usr/bin/omarchy-hook post-update
   ok "a commit made elsewhere is applied" test -L "$home/.config/hypr/update.lua"
+  ok "and so are the packages" grep -q "pacman -S" "$home/sudo.log"
   ok "ble.sh is refreshed" test "$blesh" -nt "$source/install.sh"
   ok "it has nothing to say" not said "dotfiles:"
 
@@ -174,7 +187,7 @@ case_update() {
   git -C "$repo" remote set-url origin file:///nowhere
   vars=(https_proxy=http://127.0.0.1:9); run /usr/bin/omarchy-hook post-update
   ok "without network it ends, and says so" eval '[ $rc = 0 ] && said "not updated from GitHub" && said "ble.sh not updated"'
-  ok "and ble.sh is still there" test -s "$blesh"
+  ok "and ble.sh is still there" test -s "${blesh/nightly/latest}"
 }
 
 [ $# -gt 0 ] || set -- dry_run full machine failures update

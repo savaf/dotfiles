@@ -9,8 +9,8 @@
 # Must run on the bash 3.2 that macOS ships.
 set -euo pipefail
 
-repo=${DOTFILES_REPO:-https://github.com/savaf/dotfiles.git}
-dir=$HOME/Projects/dotfiles
+repo_url=${DOTFILES_REPO:-https://github.com/savaf/dotfiles.git}
+repo=$HOME/Projects/dotfiles
 state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
 local_rc=${XDG_CONFIG_HOME:-$HOME/.config}/mise/miserc.local.toml
 step=start
@@ -34,15 +34,15 @@ get_repo() {
     mise bootstrap macos command-line-tools apply
   fi
   git --version >/dev/null || die "git does not work"
-  if [ ! -e "$dir" ]; then
-    say "Cloning into $dir"
-    git clone -q "$repo" "$dir"
-  elif ! [ -f "$dir/install.sh" ] || ! [ -f "$dir/mise/mise.toml" ]; then
-    die "$dir exists and is not this repo. Move it and run this again."
-  elif [ -n "$(git -C "$dir" status --porcelain)" ]; then
+  if [ ! -e "$repo" ]; then
+    say "Cloning into $repo"
+    git clone -q "$repo_url" "$repo"
+  elif ! [ -f "$repo/install.sh" ] || ! [ -f "$repo/mise/mise.toml" ]; then
+    die "$repo exists and is not this repo. Move it and run this again."
+  elif [ -n "$(git -C "$repo" status --porcelain)" ]; then
     say "Not updating the repo: it has uncommitted changes"
   else
-    git -C "$dir" pull -q --ff-only || say "Not updating the repo: could not fast-forward. Continuing with the local version"
+    git -C "$repo" pull -q --ff-only || say "Not updating the repo: could not fast-forward. Continuing with the local version"
   fi
 }
 
@@ -57,46 +57,61 @@ choose_machine() {
     machines
     printf '> '; read -r machine
   fi
+  machine=${machine// /}
+  [ -n "$machine" ] || die "no Machine chosen"
   local name
   for name in $(printf %s "$machine" | tr ',' ' '); do
-    [ -f "$dir/mise/mise.$name.toml" ] || { machines >&2; die "there is no mise/mise.$name.toml"; }
+    [ -f "$repo/mise/mise.$name.toml" ] || { machines >&2; die "there is no mise/mise.$name.toml"; }
   done
-  [ -n "$machine" ] || die "no Machine chosen"
 }
 
 # Every mise.<name>.toml that mise does not already load by OS, with its first comment.
 machines() {
   local file name
-  for file in "$dir"/mise/mise.*.toml; do
+  for file in "$repo"/mise/mise.*.toml; do
     name=${file##*/mise.}; name=${name%.toml}
     case $name in linux | macos | windows) ;; *) printf '  %-14s %s\n' "$name" "$(sed -n '1s/^# *//p' "$file")" ;; esac
   done
 }
 
-bootstrap() { (cd "$dir/mise" && MISE_AUTO_ENV=true mise -E "$machine" bootstrap "$@"); }
+bootstrap() { (cd "$repo/mise" && MISE_AUTO_ENV=true mise -E "$machine" bootstrap "$@"); }
 
-# mise 2026.12.15 overwrites without a backup. Its refusal lists every file in the way.
+# mise 2026.12.15 overwrites without a backup. Its plan lists the files where it sets lines or keys, and its
+# refusal the ones it would replace.
 deploy_files() {
   step="linking files"
-  local out backup file
-  out=$(bootstrap --only dotfiles --yes 2>&1) && { printf '%s\n' "$out"; return; }
+  local out
+  backup=$state/backups/$(date +%Y%m%d-%H%M%S)-$$
+  bootstrap --only dotfiles --dry-run --force-dotfiles | sed -n 's|^edit ~/\(.*\) ([^()]*)$|\1|p' | save_files
+  if out=$(bootstrap --only dotfiles --yes 2>&1); then
+    printf '%s\n' "$out"
+    return
+  fi
   case $out in *'refusing to overwrite'*) ;; *) printf '%s\n' "$out" >&2; return 1 ;; esac
-  backup=$state/backups/$(date +%Y%m%d-%H%M%S)
-  say "Saving the files that will be replaced in $backup"
-  printf '%s\n' "$out" | sed -n 's|^  ~/||p' | while IFS= read -r file; do
+  out=$(printf '%s\n' "$out" | sed -n 's|^  ~/||p')
+  [ -n "$out" ] || die "could not tell which files to save; nothing was replaced"
+  printf '%s\n' "$out" | save_files
+  bootstrap --only dotfiles --yes --force-dotfiles
+}
+
+save_files() { # reads paths inside HOME, one per line
+  local file
+  while IFS= read -r file; do
+    [ -e "$HOME/$file" ] && ! [ -e "$backup/$file" ] || continue
     mkdir -p "$backup/$(dirname "$file")"
     cp -RPp "$HOME/$file" "$backup/$file"
-    printf '  ~/%s\n' "$file"
+    say "Saved ~/$file in $backup"
   done
-  [ -d "$backup" ] || die "could not tell which files to save; nothing was replaced"
-  bootstrap --only dotfiles --yes --force-dotfiles
 }
 
 remember_machine() {
   step="saving the Machine"
   mkdir -p "$(dirname "$local_rc")"
   local rest; rest=$(grep -vE '^(auto_env|env) *=' "$local_rc" 2>/dev/null || true)
-  { printf 'auto_env = true\nenv = ["%s"]\n' "$(printf %s "$machine" | sed 's/,/", "/g')"; [ -z "$rest" ] || printf '%s\n' "$rest"; } > "$local_rc.new"
+  {
+    printf 'auto_env = true\nenv = ["%s"]\n' "$(printf %s "$machine" | sed 's/,/", "/g')"
+    [ -z "$rest" ] || printf '%s\n' "$rest"
+  } > "$local_rc.new"
   mv "$local_rc.new" "$local_rc"
 }
 
@@ -117,12 +132,12 @@ main() {
   if [ -z "${DOTFILES_READY:-}" ]; then
     get_repo
     trap - EXIT
-    DOTFILES_READY=1 exec bash "$dir/install.sh" "$@" # the version just pulled
+    DOTFILES_READY=1 exec bash "$repo/install.sh" "$@" # the version just pulled
   fi
 
   choose_machine
   step="reading the configuration"
-  mise trust -q "$dir/mise"
+  mise trust -q "$repo/mise"
   say "Plan for $machine"
   bootstrap --dry-run --force-dotfiles
   [ $dry = 0 ] || return 0
@@ -139,7 +154,7 @@ main() {
   (cd "$HOME" && mise bootstrap --yes)
   step="checking the result"
   (cd "$HOME" && mise dot status --missing >/dev/null) || die "some files are not in place; see: mise dot status"
-  say "Done. Steps only you can do: $dir/docs/setup.md"
+  say "Done. Steps only you can do: $repo/docs/setup.md"
 }
 
 main "$@"

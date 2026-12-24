@@ -8,11 +8,11 @@
 "pacman:visual-studio-code-bin" = "latest"
 
 [bootstrap.hooks]
-post-packages = "omarchy-theme-set-vscode" # Omarchy only does it when the theme changes
+post-packages = "omarchy-theme-set-vscode" # installing VS Code with pacman does not
 
 [tools]
 gh = "latest"
-node = "latest"
+node = "latest" # Omarchy's has no npm, which nvim needs for its language servers
 gitleaks = "latest" # used by bin/leaks
 # Every build of ble.sh has this same name, so `mise up` never sees a new one.
 "http:blesh" = { version = "nightly", url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz", strip_components = 1 }
@@ -29,5 +29,5 @@ gitleaks = "latest" # used by bin/leaks
 # Omarchy writes the theme in this file and VS Code its own changes: mise sets only our keys.
 "~/.config/Code/User/settings.json/shared" = { source = "~/Projects/dotfiles/config/vscode/settings.json", merge = true, format = "jsonc" }
 # What `omarchy install editor vscode` sets: updates come from pacman, passwords go to the keyring.
-"~/.config/Code/User/settings.json/omarchy" = { source = "~/Projects/dotfiles/config/omarchy/vscode-settings.json", merge = true, format = "jsonc" }
-"~/.vscode/argv.json/omarchy" = { source = "~/Projects/dotfiles/config/omarchy/vscode-argv.json", merge = true, format = "jsonc" }
+"~/.config/Code/User/settings.json/omarchy" = { source = "~/Projects/dotfiles/config/vscode/omarchy-settings.json", merge = true, format = "jsonc" }
+"~/.vscode/argv.json/omarchy" = { source = "~/Projects/dotfiles/config/vscode/omarchy-argv.json", merge = true, format = "jsonc" }
