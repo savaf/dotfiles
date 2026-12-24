@@ -1,0 +1,48 @@
+name: Real install
+
+# Everything is always the latest version: this finds out when a new one breaks the install.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+  push:
+    paths: [install.sh, "mise/**", .github/workflows/install.yml]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  omarchy:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Make it look like a new Omarchy
+        run: |
+          echo 'Server = https://stable-mirror.omarchy.org/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          sed -i '/^\[core\]/i [omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n' /etc/pacman.conf
+          printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+
+          # The package with the keys cannot be checked with them.
+          pacman-key --init
+          pacman -Syy
+          curl -fsSL -o /tmp/omarchy-keyring.pkg.tar.zst "$(pacman -Sp omarchy-keyring)"
+          pacman -U --noconfirm /tmp/omarchy-keyring.pkg.tar.zst
+
+          # Omarchy's packages are behind Arch's, hence the second u. Its commands and defaults come without
+          # the desktop they depend on.
+          pacman -Suu --noconfirm --needed git jq mise-bin sudo nvidia-utils # the driver, for andrea
+          pacman -Sdd --noconfirm omarchy omarchy-settings omarchy-nvim
+
+          useradd --create-home tester
+          echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+      - uses: actions/checkout@v7
+      - run: git config --system --add safe.directory '*'
+
+      - name: Install
+        run: sudo -u tester --set-home DOTFILES_REPO="file://$PWD" ./install.sh --yes andrea
+      - name: Install again
+        run: sudo -u tester --set-home /home/tester/Projects/dotfiles/install.sh --yes
