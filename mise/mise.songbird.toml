@@ -1,1 +1,4 @@
 # Machine: ThinkPad, Omarchy
+
+[dotfiles]
+"~/.ssh/github.pub" = { source = "~/Projects/dotfiles/config/ssh/songbird.pub" }

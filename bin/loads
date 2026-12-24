@@ -15,6 +15,10 @@ if changed git; then
   output=$(git config --file "$config/git/config" --list 2>&1 > /dev/null) || fail "git rejects config/git/config" "$output"
 fi
 
+if changed ssh; then
+  output=$(ssh -G -F "$config/ssh/config" github.com 2>&1 > /dev/null) || fail "ssh rejects config/ssh/config" "$output"
+fi
+
 if changed shell; then
   for file in "$config"/shell/*.*sh; do
     for shell in bash zsh; do

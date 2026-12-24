@@ -10,3 +10,4 @@ gitleaks = "latest" # used by bin/leaks
 "~/.config/omarchy/keyboard-layouts" = { source = "~/Projects/dotfiles/config/omarchy/keyboard-layouts" }
 "~/.config/dotfiles/shell" = { source = "~/Projects/dotfiles/config/shell" }
 "~/.bashrc/dotfiles" = { line = "source ~/.config/dotfiles/shell/omarchy.bash" }
+"~/.config/uwsm/env.d/dotfiles" = { source = "~/Projects/dotfiles/config/omarchy/session.env" }

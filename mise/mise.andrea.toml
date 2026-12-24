@@ -1,1 +1,4 @@
 # Machine: desktop, RTX 3080, Omarchy
+
+[dotfiles]
+"~/.ssh/github.pub" = { source = "~/Projects/dotfiles/config/ssh/andrea.pub" }

@@ -3,6 +3,18 @@
 	name = Sinver Aguilo
 	email = 10409334+savaf@users.noreply.github.com
 	useConfigOnly = true
+	signingKey = ~/.ssh/github.pub
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = ~/.ssh/allowed_signers
+[commit]
+	gpgSign = true
+[tag]
+	gpgSign = true
+# Clones through HTTPS need no key; pushes go through SSH.
+[url "git@github.com:"]
+	pushInsteadOf = https://github.com/
 [init]
 	defaultBranch = main
 [core]

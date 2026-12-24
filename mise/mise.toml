@@ -4,3 +4,5 @@ min_version = "2026.12.15"
 [dotfiles]
 "~/.config/mise/conf.d/dotfiles" = { source = "~/Projects/dotfiles/mise" }
 "~/.gitconfig" = { source = "~/Projects/dotfiles/config/git/config" }
+"~/.ssh/config" = { source = "~/Projects/dotfiles/config/ssh/config" }
+"~/.ssh/allowed_signers" = { source = "~/Projects/dotfiles/config/ssh/allowed_signers" }

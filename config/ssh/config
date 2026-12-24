@@ -1,0 +1,7 @@
+# Own servers. Never in this repo; optional.
+Include config.local
+
+# Private keys live in Bitwarden, never on disk. Naming the public key makes its agent offer only that one.
+Host github.com
+  IdentityFile ~/.ssh/github.pub
+  IdentitiesOnly yes
