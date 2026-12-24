@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Runs install.sh in throwaway HOMEs, with what is staged in this repo and a sudo that installs nothing.
+# Needs Omarchy and network. Usage: bin/test-install [case...]
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+me=(-c user.name=t -c user.email=t@example.invalid -c commit.gpgSign=false -c core.hooksPath=/dev/null)
+
+# The repo that install.sh clones. HOME is a throwaway one from here on.
+export HOME=$work/nobody
+mkdir -p "$HOME" "$work/bin" "$work/nomise"
+source=$work/source
+git -C "$here" checkout-index -a --prefix="$source/" && cd "$source" && git init -qb main &&
+  git add -A && git "${me[@]}" commit -qm tree || { echo "could not build the test repo" >&2; exit 1; }
+cd "$work" || exit 1
+
+cat > "$work/bin/sudo" <<'SH'
+#!/bin/sh
+case $* in # mise first looks at what sudo can do
+  '-n true' | *__apply-system-plan) exit 0 ;;
+  '-n sh -c '*) exit 3 ;; # "that file does not exist"
+esac
+echo "$*" >> "$HOME/sudo.log"
+exit "${SUDO_RC:-0}"
+SH
+# A computer without mise: everything else, and a curl that brings it, or fails.
+cat > "$work/nomise/curl" <<'SH'
+#!/bin/sh
+[ -z "$CURL_RC" ] || exit "$CURL_RC"
+echo 'mkdir -p ~/.local/bin; ln -s /usr/bin/mise ~/.local/bin/mise'
+SH
+chmod +x "$work/bin/sudo" "$work/nomise/curl"
+ln -s "$work/bin/sudo" "$work/nomise/sudo"
+for file in /usr/bin/*; do
+  case ${file##*/} in mise | sudo | curl) ;; *) ln -s "$file" "$work/nomise/" ;; esac
+done
+
+# --- helpers ---
+
+new() { # a HOME as Omarchy leaves it, with two files of the user that the repo replaces
+  home=$work/home-$1; path=$work/bin:/usr/bin:/bin
+  mkdir -p "$home/.config"
+  cp /etc/skel/.bashrc "$home/"
+  cp -r /etc/skel/.config/{git,hypr,nvim} "$home/.config/"
+  echo "-- mine" > "$home/.config/hypr/input.lua"
+  echo "# mine" > "$home/.gitconfig"
+  repo=$home/Projects/dotfiles
+  before=$(links)
+}
+# Tools are downloaded once for every HOME.
+clean() { env -i PATH="$path" TERM=dumb LANG=C.UTF-8 HOME="$home" MISE_DATA_DIR="$work/mise-data" DOTFILES_REPO="${url:-file://$source}" "$@"; }
+run() { (cd "$home" && clean "${vars[@]}" setsid -w bash "$@" < /dev/null) > "$work/log" 2>&1; rc=$?; vars=(); }
+answer() { (cd "$home" && printf "$1" | clean setsid -w script -qec "bash $2" /dev/null) > "$work/log" 2>&1; rc=$?; }
+vars=()
+
+links() { find "$home" \( -path "$home/Projects" -o -path "$home/.local" \) -prune -o -type l -printf '%P %l\n' | sort; }
+state() { (cd "$home" && find . \( -path ./.local/state/mise -o -path ./.cache -o -path ./sudo.log -o -path ./Projects/dotfiles/.git \) -prune -o -printf '%p %l %s\n' | sort | md5sum); }
+backups() { grep -rlF -- "$1" "$home/.local/state/dotfiles/backups" 2> /dev/null | wc -l; }
+said() { grep -qF -- "$1" "$work/log"; }
+installed() { [ "$rc" = 0 ] && [ "$(readlink "$home/.gitconfig")" = "$repo/config/git/config" ] && [ -L "$home/.config/hypr/input.lua" ]; }
+untouched() { [ "$(links)" = "$before" ] && [ "$(cat "$home/.gitconfig")" = "# mine" ] && [ ! -e "$home/sudo.log" ]; }
+
+failed=0
+ok() { # ok <what> <command...>
+  local what=$1; shift
+  if "$@"; then echo "  ok    $what"; else
+    echo "  FAIL  $what (exit code $rc)"; tail -8 "$work/log" | cut -c1-200 | sed 's/^/        /'; failed=1
+  fi
+}
+not() { ! "$@"; }
+is() { [ "$1" = "$2" ]; }
+
+# --- cases ---
+
+case_dry_run() {
+  new dry; run "$source/install.sh" --dry-run andrea
+  ok "it ends well" is "$rc" 0
+  ok "the plan names packages and files" eval 'said "pacman -S" && said ".gitconfig"'
+  ok "nothing changes" untouched
+}
+
+case_full() {
+  new full; run -c "cat '$source/install.sh' | bash -s -- --yes andrea"
+  ok "piped, as from curl, it installs" installed
+  ok "the replaced files are saved" eval '[ "$(backups "-- mine")" = 1 ] && [ "$(backups "# mine")" = 1 ]'
+  ok "sudo only runs pacman" eval '[ -s "$home/sudo.log" ] && ! grep -qvE "^(-n )?pacman -S " "$home/sudo.log"'
+  ok "Steam goes to andrea" grep -q " steam" "$home/sudo.log"
+  ok "the Machine is remembered" grep -qx 'env = \["andrea"\]' "$home/.config/mise/miserc.local.toml"
+  ok "the tools are there" eval 'clean mise which node > /dev/null'
+
+  before=$(state); run "$repo/install.sh" --yes
+  ok "a second run, without arguments, changes nothing" is "$before" "$(state)"
+
+  before=$(links); local folder
+  for folder in "$home" "$repo" "$repo/mise"; do (cd "$folder" && clean mise dot apply --yes > /dev/null 2>&1); done
+  ok "the links stay, whatever folder mise runs from" is "$before" "$(links)"
+
+  echo "-- new" > "$source/config/hypr/extra.lua"
+  git -C "$source" add -A; git -C "$source" "${me[@]}" commit -qm new; run "$repo/install.sh" --yes
+  ok "it brings and links what is new in the repo" test -L "$home/.config/hypr/extra.lua"
+
+  rm "$home/.gitconfig"; echo "# from an app" > "$home/.gitconfig"; run "$repo/install.sh" --yes
+  ok "a link replaced by an app is restored, and its file saved" eval 'installed && [ "$(backups "# from an app")" = 1 ]'
+
+  echo "-- wip" >> "$repo/config/hypr/input.lua"; run "$repo/install.sh" --yes
+  ok "uncommitted changes are kept" eval 'installed && said uncommitted && grep -q -- "-- wip" "$repo/config/hypr/input.lua"'
+
+  git -C "$repo" "${me[@]}" commit -qam local
+  git -C "$source" "${me[@]}" commit -q --allow-empty -m remote; run "$repo/install.sh" --yes
+  ok "commits that were not pushed are kept" eval 'installed && said "could not fast-forward" && [ "$(git -C "$repo" log -1 --format=%s)" = local ]'
+}
+
+case_machine() {
+  new typo; run "$source/install.sh" --yes andrae
+  ok "an unknown Machine stops it, and lists the known ones" eval '[ $rc != 0 ] && said "RTX 3080" && untouched'
+  new none; run "$source/install.sh" --yes
+  ok "no Machine and nobody to ask stops it" eval '[ $rc != 0 ] && said "say which Machine" && untouched'
+  new noyes; run "$source/install.sh" andrea
+  ok "nobody to confirm stops it" eval '[ $rc != 0 ] && said "add --yes" && untouched'
+  new ask; answer 'songbird\ny\n' "$source/install.sh"
+  ok "in a terminal it asks, and installs" eval 'installed && ! grep -q steam "$home/sudo.log"'
+  new no; answer 'andrea\nn\n' "$source/install.sh"
+  ok "answering no changes nothing" eval '[ $rc = 0 ] && said "Nothing was changed" && untouched'
+  new other-settings; mkdir "$home/.config/mise"; printf 'env = ["old"]\noffline = false\n' > "$home/.config/mise/miserc.local.toml"
+  run "$source/install.sh" --yes songbird
+  ok "other mise settings are kept" eval 'installed && grep -qx "offline = false" "$home/.config/mise/miserc.local.toml"'
+}
+
+case_failures() {
+  new package; vars=(SUDO_RC=1); run "$source/install.sh" --yes andrea
+  ok "when a package fails, the files are already there" eval '[ $rc != 0 ] && said "installing the rest" && [ -L "$home/.gitconfig" ]'
+  run "$repo/install.sh" --yes
+  ok "running it again finishes" installed
+
+  new taken; mkdir -p "$repo"; echo x > "$repo/mine"; run "$source/install.sh" --yes andrea
+  ok "a folder that is not a repo stops it" eval '[ $rc != 0 ] && said "is not this repo" && untouched && [ -e "$repo/mine" ]'
+
+  new another; mkdir -p "$repo/mise"; printf 'touch ~/other-ran\n' > "$repo/install.sh"; git init -q "$repo"
+  run "$source/install.sh" --yes andrea
+  ok "another repo stops it, and its installer does not run" eval '[ $rc != 0 ] && said "is not this repo" && untouched && [ ! -e "$home/other-ran" ]'
+
+  new noclone; url=file:///nowhere run "$source/install.sh" --yes andrea
+  ok "a clone that fails stops it, and leaves no folder" eval '[ $rc != 0 ] && said "run the same command again" && untouched && [ ! -e "$repo" ]'
+
+  new nomise; path=$work/nomise; run "$source/install.sh" --yes songbird
+  ok "without mise, it installs it" installed
+  new nonet; path=$work/nomise; vars=(CURL_RC=22); run "$source/install.sh" --yes songbird
+  ok "a download of mise that fails stops it" eval '[ $rc != 0 ] && said "run the same command again" && untouched && [ ! -e "$repo" ]'
+
+  new cut; head -c 4000 "$source/install.sh" > "$work/cut.sh"; run "$work/cut.sh" --yes andrea
+  ok "half an install.sh does nothing" eval 'untouched && [ ! -e "$repo" ]'
+}
+
+[ $# -gt 0 ] || set -- dry_run full machine failures
+for name; do echo "$name"; "case_$name"; done
+[ $failed = 0 ] || echo "test-install: some cases fail" >&2
+exit $failed

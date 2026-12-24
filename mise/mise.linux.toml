@@ -7,6 +7,9 @@
 "pacman:slack-desktop" = "latest"
 "pacman:visual-studio-code-bin" = "latest"
 
+[bootstrap.hooks]
+post-packages = "omarchy-theme-set-vscode" # Omarchy only does it when the theme changes
+
 [tools]
 gh = "latest"
 node = "latest"
