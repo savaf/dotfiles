@@ -1,0 +1,4 @@
+# Module: development, Windows (not ready yet)
+
+[bootstrap.packages]
+"scoop:extras/herdr-app" = "latest" # winget only has the terminal one. Skipped until Scoop is installed
