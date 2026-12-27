@@ -3,6 +3,7 @@
 [bootstrap.packages]
 "pacman:bitwarden" = "latest"
 "pacman:dua-cli" = "latest"
+"pacman:herdr-app" = "latest" # the desktop app; Omarchy ships only the terminal one
 "pacman:lazydocker" = "latest" # Omarchy's SUPER+SHIFT+D opens it
 "pacman:slack-desktop" = "latest"
 "pacman:visual-studio-code-bin" = "latest"

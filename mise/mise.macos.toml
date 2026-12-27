@@ -8,6 +8,7 @@ adopt = true # an app that is already there stays as it is, with the permissions
 "brew-cask:visual-studio-code" = "latest"
 "brew-cask:rectangle" = "latest"
 "brew-cask:alt-tab" = "latest"
+"brew-cask:herdr-app" = { os = "macos/arm64" } # there is no build for Intel
 
 [bootstrap.settings.macos.dock]
 autohide = true
