@@ -97,6 +97,17 @@ Turn on **Settings Sync** with GitHub and choose only **Extensions**. The settin
 
 The first time it opens a file, it downloads the language servers, about 640 MB. Suggestions and formatting work once it finishes and you open it again.
 
+### Node versions
+
+There is nothing to set up, and no nvm: mise reads the `.nvmrc` of each project, and the version of pnpm in its `package.json`. The first `node` there installs its version if it is missing; for pnpm, run `mise install`. Outside a project, node is the latest.
+
+| nvm | mise |
+|---|---|
+| `nvm use` | Nothing: entering the folder is enough |
+| `nvm install` | `mise install` |
+| `nvm install 22`, `nvm use 22` | `mise shell node@22`, only for that terminal |
+| `nvm ls` | `mise ls node` |
+
 ### Optional, never in this repo
 
 - `~/.ssh/config.local`: your own servers.
