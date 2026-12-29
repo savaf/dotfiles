@@ -2,19 +2,32 @@
 
 [bootstrap.packages]
 "pacman:bitwarden" = "latest"
+"pacman:claude-desktop" = "latest"
+"pacman:cmatrix" = "latest"
+"pacman:dbeaver" = "latest"
 "pacman:dua-cli" = "latest"
 "pacman:herdr-app" = "latest" # the desktop app; Omarchy ships only the terminal one
 "pacman:lazydocker" = "latest" # Omarchy's SUPER+SHIFT+D opens it
+"pacman:net-tools" = "latest"
+"pacman:nginx" = "latest" # no service: each project starts it with its own configuration
 "pacman:slack-desktop" = "latest"
+"pacman:spotify" = "latest"
 "pacman:visual-studio-code-bin" = "latest"
+"pacman:vlc" = "latest"
+"pacman:wget" = "latest"
+"pacman:xclip" = "latest"
+"aur:zoom" = "latest" # no repository of pacman has it
 
 [bootstrap.hooks]
-post-packages = "omarchy-theme-set-vscode" # installing VS Code with pacman does not
+# Installing VS Code with pacman does not set its theme. Omarchy's launchers open the web versions: Zoom's hides the app.
+post-packages = "omarchy-theme-set-vscode; rm -f ~/.local/share/applications/Zoom.desktop ~/.local/share/applications/Spotify.desktop"
 
 [tools]
 gh = "latest"
 node = "latest" # Omarchy's has no npm, which nvim needs for its language servers
 gitleaks = "latest" # used by bin/leaks
+just = "latest"
+shellcheck = "latest"
 # Every build of ble.sh has this same name, so `mise up` never sees a new one.
 "http:blesh" = { version = "nightly", url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz", strip_components = 1 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs install.sh, and what `omarchy update` does later, in throwaway HOMEs, with what is staged in this repo and a sudo and a pacman that install nothing.
+# Runs install.sh, and what `omarchy update` does later, in throwaway HOMEs, with what is staged in this repo and a sudo, a pacman and a yay that install nothing.
 # Needs Arch or Omarchy, and network. Usage: bin/test-install [case...]
 set -uo pipefail
 unset "${!GIT_@}" # inside a hook or a rebase, git would use the real repo
@@ -41,11 +41,11 @@ case $query in
   -T) printf '%s\n' "$@"; exit 127 ;; # prints what is missing
 esac
 SH
-echo '#!/bin/sh' > "$work/bin/omarchy-theme-set-vscode"
+for command in omarchy-theme-set-vscode yay; do echo '#!/bin/sh' > "$work/bin/$command"; done
 chmod +x "$work/bin/"* "$work/nomise/curl"
 ln -s "$work/bin/"* "$work/nomise/"
 for file in /usr/bin/*; do
-  case ${file##*/} in mise | sudo | curl | pacman | omarchy-theme-set-vscode) ;; *) ln -s "$file" "$work/nomise/" ;; esac
+  case ${file##*/} in mise | sudo | curl | pacman | yay | omarchy-theme-set-vscode) ;; *) ln -s "$file" "$work/nomise/" ;; esac
 done
 
 # --- helpers ---
