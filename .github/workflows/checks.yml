@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest # the closest to Omarchy; pacman has every tool
     steps:
-      - run: pacman -Syu --noconfirm --needed git python gitleaks shellcheck zsh mise sudo which
+      - run: pacman -Syu --noconfirm --needed git python gitleaks shellcheck zsh mise sudo which libatomic # node needs libatomic, and the image no longer has it
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the keys are searched in the whole history
