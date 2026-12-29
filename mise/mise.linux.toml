@@ -5,6 +5,8 @@
 "pacman:dua-cli" = "latest"
 "pacman:herdr-app" = "latest" # the desktop app; Omarchy ships only the terminal one
 "pacman:lazydocker" = "latest" # Omarchy's SUPER+SHIFT+D opens it
+"pacman:nginx" = "latest" # no service: each project starts it with its own configuration
+"pacman:signal-desktop" = "latest"
 "pacman:slack-desktop" = "latest"
 "pacman:visual-studio-code-bin" = "latest"
 
@@ -15,6 +17,7 @@ post-packages = "omarchy-theme-set-vscode" # installing VS Code with pacman does
 gh = "latest"
 node = "latest" # Omarchy's has no npm, which nvim needs for its language servers
 gitleaks = "latest" # used by bin/leaks
+just = "latest"
 # Every build of ble.sh has this same name, so `mise up` never sees a new one.
 "http:blesh" = { version = "nightly", url = "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly.tar.xz", strip_components = 1 }
 
