@@ -48,7 +48,7 @@ jobs:
 
           # Omarchy's packages are behind Arch's, hence the second u. Its commands and defaults come without
           # the desktop they depend on.
-          pacman -Suu --noconfirm --needed git jq mise-bin sudo
+          pacman -Suu --noconfirm --needed base-devel git jq mise-bin sudo yay
           [ ${{ matrix.machine }} != andrea ] || pacman -S --noconfirm nvidia-utils # Omarchy installs the driver
           pacman -Sdd --noconfirm omarchy omarchy-settings omarchy-nvim
 
