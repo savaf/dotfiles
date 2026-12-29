@@ -1,6 +1,10 @@
 # Shared: what every Machine gets, whatever its system.
 min_version = "2026.12.15"
 
+[settings]
+# Projects choose their own versions, in .nvmrc or package.json. This is why there is no nvm.
+idiomatic_version_file_enable_tools = ["node", "pnpm"]
+
 [dotfiles]
 "~/.config/mise/conf.d/dotfiles" = { source = "~/Projects/dotfiles/mise" }
 "~/.gitconfig" = { source = "~/Projects/dotfiles/config/git/config" }

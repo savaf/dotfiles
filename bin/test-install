@@ -105,6 +105,8 @@ case_full() {
   ok "Steam goes to andrea" grep -q " steam" "$home/sudo.log"
   ok "the Machine is remembered" grep -qx 'env = \["andrea"\]' "$home/.config/mise/miserc.local.toml"
   ok "the tools are there" eval 'clean mise which node > /dev/null'
+  mkdir "$work/project"; echo 22.23.4 > "$work/project/.nvmrc"; echo '{ "packageManager": "pnpm@12.26.0" }' > "$work/project/package.json"
+  ok "a project chooses its node and its pnpm" is "$(cd "$work/project" && clean mise current 2> /dev/null | grep -E '^(node|pnpm) ' | sort | xargs)" "node 22.23.4 pnpm 12.26.0"
 
   before=$(state); run "$repo/install.sh" --yes
   ok "a second run, without arguments, changes nothing" is "$before" "$(state)"
